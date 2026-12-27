@@ -276,6 +276,9 @@ textarea.notes-area:focus{border-color:#3d8b3d;background:#f7fff7}
     <h3>✉ Email Invoice</h3>
     <label>Recipient email</label>
     <input id="emailTo" type="email" placeholder="client@email.com">
+    <label style="margin-top:12px;display:block;">Payment due date</label>
+    <input id="emailDue" type="date" style="color-scheme:dark;">
+    <div style="font-size:11px;color:#888;margin-top:6px;line-height:1.5;">You'll get a "has this been paid?" alert the day before and the day after this date. Answer <strong>No</strong> and the client is reminded automatically.</div>
     <div class="modal-btns">
       <button class="btn-cancel" onclick="closeEmail()">Cancel</button>
       <button class="btn-send" onclick="sendEmail()">Send Invoice</button>
@@ -493,12 +496,16 @@ function printInvoice() {
 // ── Email ─────────────────────────────────────────────────
 function openEmail() {
   document.getElementById('emailTo').value = v('f_email');
+  document.getElementById('emailDue').value = v('f_due_date');
   document.getElementById('emailStatus').textContent = '';
   document.getElementById('emailModal').classList.add('open');
 }
 function closeEmail() { document.getElementById('emailModal').classList.remove('open'); }
 
 async function sendEmail() {
+  const dueSel = document.getElementById('emailDue').value;
+  if (!dueSel) { document.getElementById('emailStatus').textContent = 'Pick a payment due date.'; return; }
+  document.getElementById('f_due_date').value = dueSel;
   await saveDraft();
   const to = document.getElementById('emailTo').value.trim();
   if (!to) { document.getElementById('emailStatus').textContent = 'Enter a recipient email.'; return; }
@@ -530,10 +537,10 @@ async function sendEmail() {
 
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#f4f4f4;font-family:Arial,sans-serif;">
 <div style="max-width:640px;margin:32px auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08);">
-  <div style="background:#1a3a1a;padding:28px 36px;">
-    <div style="font-size:22px;font-weight:900;color:#fff;letter-spacing:.5px;">RIDGELINE RUBBISH REMOVAL</div>
-    <div style="font-size:11px;color:#a5d6a7;margin-top:4px;">Rubbish Removal · Furniture Specialists · Commercial Cleaning</div>
+  <div style="background:#000000;padding:20px 36px;text-align:center;">
+    <img src="cid:brandlogo" alt="Ridgeline Rubbish Removal" width="220" style="display:inline-block;width:220px;max-width:70%;height:auto;border:0;">
   </div>
+  <div style="background:#1a3a1a;padding:8px 36px;text-align:center;font-size:11px;color:#fff;letter-spacing:.4px;">Rubbish Removal · Furniture Specialists · Commercial Cleaning</div>
   <div style="padding:32px 36px;">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:28px;flex-wrap:wrap;gap:16px;">
       <div>
@@ -583,7 +590,7 @@ async function sendEmail() {
 
   const res = await fetch(`/api/invoices/${savedId}/email`, {
     method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({to_email: to, html, invoice_number: invNum})
+    body: JSON.stringify({to_email: to, html, invoice_number: invNum, due_date: dueSel})
   });
   const json = await res.json();
   if (json.success) {

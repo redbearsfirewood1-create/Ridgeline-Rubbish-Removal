@@ -1,0 +1,106 @@
+{# "Has this invoice been paid?" popup. Include on admin pages: {% include '_followups.html' %}
+   Shows automatically when invoices are waiting for an answer. Accent colour set by --fu-accent. #}
+<style>
+:root{--fu-accent:#3d8b3d;}
+.fu-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:6000;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+.fu-bg.open{display:flex}
+.fu{background:#141414;border:1px solid #2a2a2a;border-radius:20px;width:100%;max-width:460px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.7);font-family:system-ui,-apple-system,Arial,sans-serif;color:#f0f0f0;animation:fuIn .2s ease-out}
+@keyframes fuIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+.fu-count{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#888;margin-bottom:10px}
+.fu-q{font-size:22px;font-weight:900;line-height:1.2;margin-bottom:16px}
+.fu-card{background:#1b1b1b;border:1px solid #2a2a2a;border-radius:14px;padding:16px;margin-bottom:18px}
+.fu-cust{font-size:17px;font-weight:800}
+.fu-num{font-size:12px;color:#888;margin-top:2px}
+.fu-amt{font-size:30px;font-weight:900;margin-top:10px}
+.fu-due{display:inline-block;margin-top:8px;font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px}
+.fu-due.before{background:#33260f;color:#ffb74d}
+.fu-due.after{background:#3a1515;color:#ef5350}
+.fu-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fu-yes,.fu-no{border:none;border-radius:12px;padding:15px 10px;font-size:15px;font-weight:900;cursor:pointer;color:#fff}
+.fu-yes{background:var(--fu-accent)}
+.fu-no{background:#2a2a2a;border:1px solid #3a3a3a}
+.fu-yes:disabled,.fu-no:disabled{opacity:.5;cursor:default}
+.fu-hint{font-size:12px;color:#777;margin-top:12px;line-height:1.5;text-align:center}
+.fu-status{font-size:13px;font-weight:700;margin-top:12px;text-align:center;min-height:18px}
+.fu-status.ok{color:#81c784}.fu-status.err{color:#ef5350}
+.fu-later{display:block;margin:10px auto 0;background:none;border:none;color:#666;font-size:12px;cursor:pointer;text-decoration:underline}
+</style>
+
+<div class="fu-bg" id="fuModal" role="dialog" aria-modal="true" aria-labelledby="fuQ">
+  <div class="fu">
+    <div class="fu-count" id="fuCount"></div>
+    <div class="fu-q" id="fuQ">Has this invoice been paid?</div>
+    <div class="fu-card">
+      <div class="fu-cust" id="fuCust"></div>
+      <div class="fu-num" id="fuNum"></div>
+      <div class="fu-amt" id="fuAmt"></div>
+      <span class="fu-due" id="fuDue"></span>
+    </div>
+    <div class="fu-btns">
+      <button class="fu-yes" id="fuYes" onclick="fuAnswer(true)">✓ Yes, paid</button>
+      <button class="fu-no"  id="fuNo"  onclick="fuAnswer(false)">✕ No</button>
+    </div>
+    <div class="fu-hint" id="fuHint"></div>
+    <div class="fu-status" id="fuStatus"></div>
+    <button class="fu-later" onclick="fuLater()">Ask me later</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  let queue = [], idx = 0;
+  const $ = id => document.getElementById(id);
+  const money = n => '$' + Number(n||0).toLocaleString('en-AU', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const nice  = d => new Date(d + 'T00:00:00').toLocaleDateString('en-AU', {weekday:'short', day:'numeric', month:'short'});
+
+  function show() {
+    const it = queue[idx];
+    if (!it) { $('fuModal').classList.remove('open'); if (window.onFollowupsDone) window.onFollowupsDone(); return; }
+    $('fuCount').textContent = queue.length > 1 ? `Payment check ${idx + 1} of ${queue.length}` : 'Payment check';
+    $('fuCust').textContent  = it.customer || 'Customer';
+    $('fuNum').textContent   = (it.number ? 'Invoice ' + it.number : 'Invoice') + (it.email ? ' · ' + it.email : '');
+    $('fuAmt').textContent   = money(it.amount);
+    const due = $('fuDue');
+    due.className = 'fu-due ' + it.stage;
+    due.textContent = it.stage === 'before' ? `Due ${nice(it.due_date)}` : `Was due ${nice(it.due_date)} — overdue`;
+    $('fuHint').innerHTML = it.stage === 'before'
+      ? `<strong>No</strong> sends ${it.email ? it.email : 'the client'} a friendly reminder that payment is due.`
+      : `<strong>No</strong> sends ${it.email ? it.email : 'the client'} an <strong style="color:#ef5350">OVERDUE</strong> notice.`;
+    $('fuStatus').textContent = ''; $('fuStatus').className = 'fu-status';
+    $('fuYes').disabled = $('fuNo').disabled = false;
+    $('fuModal').classList.add('open');
+  }
+
+  window.fuAnswer = async function(paid) {
+    const it = queue[idx]; if (!it) return;
+    $('fuYes').disabled = $('fuNo').disabled = true;
+    $('fuStatus').className = 'fu-status'; $('fuStatus').textContent = paid ? 'Marking paid…' : 'Sending…';
+    try {
+      const r = await fetch(`/api/followups/${encodeURIComponent(it.key)}/answer`, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({paid})});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) throw new Error(d.error || 'Something went wrong');
+      $('fuStatus').className = 'fu-status ok';
+      $('fuStatus').textContent = d.result === 'paid' ? '✓ Marked as paid'
+        : d.result === 'reminder' ? `✓ Reminder sent to ${d.to}` : `✓ Overdue notice sent to ${d.to}`;
+      setTimeout(() => { idx++; show(); }, 1100);
+    } catch(e) {
+      $('fuStatus').className = 'fu-status err'; $('fuStatus').textContent = e.message;
+      $('fuYes').disabled = $('fuNo').disabled = false;
+    }
+  };
+
+  window.fuLater = function() { idx++; show(); };
+
+  window.checkFollowups = async function() {
+    try {
+      const r = await fetch('/api/followups/pending');
+      if (!r.ok) return;
+      queue = await r.json(); idx = 0;
+      if (queue.length) show();
+    } catch(e) {}
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkFollowups);
+  else checkFollowups();
+})();
+</script>

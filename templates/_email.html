@@ -38,6 +38,11 @@
     </div>
     <div class="em-label">To</div>
     <input class="em-input" id="emTo" type="email" placeholder="name@example.com" autocomplete="email">
+    <div id="emDueWrap" style="display:none">
+      <div class="em-label">Payment due date</div>
+      <input class="em-input" id="emDue" type="date" style="color-scheme:dark">
+      <div style="font-size:11px;color:#777;margin-top:6px;line-height:1.5">You'll get a "has this been paid?" alert the day before and the day after. Answer No and the client is reminded automatically.</div>
+    </div>
     <div id="emSubjectWrap">
       <div class="em-label">Subject</div>
       <input class="em-input" id="emSubject" maxlength="200">
@@ -68,6 +73,8 @@
     $('emSubject').value       = cfg.subject || '';
     $('emMessage').value       = cfg.message || '';
     $('emSubjectWrap').style.display = cfg.hideSubject ? 'none' : '';
+    $('emDueWrap').style.display = cfg.dueDate !== undefined ? '' : 'none';
+    $('emDue').value = cfg.dueDate || '';
     $('emMessageWrap').style.display = cfg.hideMessage ? 'none' : '';
     $('emAttach').style.display = cfg.attachNote ? '' : 'none';
     $('emAttach').textContent  = cfg.attachNote ? '📎 ' + cfg.attachNote : '';
@@ -85,7 +92,9 @@
     if (!/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(to)) { st.className='em-status err'; st.textContent='Enter a valid email address.'; $('emTo').focus(); return; }
     if (!cfg.hideSubject && !$('emSubject').value.trim()) { st.className='em-status err'; st.textContent='Add a subject.'; return; }
     if (!cfg.hideMessage && !$('emMessage').value.trim()) { st.className='em-status err'; st.textContent='Write a message.'; return; }
+    if (cfg.dueDate !== undefined && !$('emDue').value) { st.className='em-status err'; st.textContent='Pick a payment due date.'; return; }
     const body = Object.assign({}, cfg.extra);
+    if (cfg.dueDate !== undefined) body.due_date = $('emDue').value;
     body[cfg.fields.to] = to;
     if (!cfg.hideSubject) body[cfg.fields.subject] = $('emSubject').value.trim();
     if (!cfg.hideMessage) body[cfg.fields.message] = $('emMessage').value.trim();
