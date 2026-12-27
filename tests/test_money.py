@@ -157,3 +157,42 @@ def test_expense_bad_amount_rejected_cleanly(admin, bad):
 def test_tax_export_downloads(admin, seeded):
     r = admin.get('/api/export/tax')
     assert r.status_code == 200 and len(r.data) > 100
+
+
+# ── Dashboard period toggles (Month / Quarter / Year / All Time) ─────────────
+def test_revenue_periods_cover_all_history(admin, seeded):
+    import json, os
+    from conftest import _TMP
+    sid = seeded['sites']['office']['id']                       # office: $500/wk, 5 days -> $100 per clean
+    cls = json.load(open(os.path.join(_TMP, 'checklists.json')))
+    cls.append({'id': 'old1', 'site_id': sid, 'date': '2021-06-01', 'submitted_at': '2021-06-01T20:00:00+10:00',
+                'daily_items': {}, 'weekly_items': {}, 'proof_photos': {}})
+    json.dump(cls, open(os.path.join(_TMP, 'checklists.json'), 'w'))
+    admin.post('/api/invoices', json={'id': 'oldinv', 'status': 'paid', 'date': '2022-02-01',
+                                      'line_items': [{'total': 250}], 'gst_rate': 0})
+    p = admin.get('/api/revenue-summary').get_json()['periods']
+    assert set(p) == {'month', 'quarter', 'year', 'all'}
+    assert p['all']['revenue'] == round(p['year']['revenue'] + 100 + 250, 2)
+    assert p['all']['cleans'] == p['year']['cleans'] + 1
+    assert p['all']['start'] == '' and p['month']['start'].endswith('-01')
+    assert p['month']['revenue'] <= p['quarter']['revenue'] <= p['year']['revenue'] <= p['all']['revenue']
+    assert admin.get('/api/revenue-summary').get_json()['first_activity_date'] == '2021-06-01'
+
+
+def test_quarter_starts_on_calendar_quarter(admin):
+    q = admin.get('/api/revenue-summary').get_json()['periods']['quarter']['start']
+    assert q[5:7] in ('01', '04', '07', '10') and q.endswith('-01')
+
+
+def test_residential_labour_now_in_expenses(admin, seeded):
+    sid = seeded['sites']['residential']['id']                  # cleaner paid $200 per job
+    seeded['emp_client'].post('/api/checklist', json={'site_id': sid, 'site_name': 'x', 'daily_items': {}})
+    labour = [e for e in admin.get('/api/expenses/combined').get_json() if e['source'] == 'labour']
+    assert any(e['amount'] == 200 and '12 Smith St' in e['description'] for e in labour)
+
+
+def test_dashboard_has_toggles_and_no_pipeline(admin):
+    html = admin.get('/dashboard').get_data(as_text=True)
+    for p in ('month', 'quarter', 'year', 'all'):
+        assert f"setPeriod('{p}')" in html
+    assert 'Pipeline' not in html and 'kpiPending' not in html
