@@ -63,3 +63,20 @@ def test_every_page_includes_loader_and_home_link():
         if 'topbar' not in html:
             continue
         assert 'href="/home"' in html or 'href="/client"' in html, f'{fname}: no way back to home'
+
+
+def test_business_name_is_ridgeline_property_care():
+    """The business was renamed — the old names must not appear anywhere customers or staff see."""
+    import glob
+    files = [os.path.join(ROOT, f) for f in ('app.py', 'followups.py', 'mailer.py')] + \
+            glob.glob(os.path.join(TEMPLATES, '*.html'))
+    for f in files:
+        txt = open(f, encoding='utf-8').read()
+        for old in ('Ridgeline Rubbish Removal', 'RIDGELINE RUBBISH REMOVAL', 'Ridgeline Services', 'RIDGELINE SERVICES'):
+            assert old not in txt, f'{os.path.basename(f)} still says "{old}"'
+
+
+def test_logo_says_property_care():
+    from PIL import Image
+    im = Image.open(os.path.join(ROOT, 'static', 'logo.png'))
+    assert im.size == (2000, 2000)

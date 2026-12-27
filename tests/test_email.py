@@ -47,7 +47,7 @@ def test_status_not_switched_on(admin, monkeypatch):
 def test_send_test_email(admin):
     r = admin.post('/api/email/test', json={'to': 'me@example.com'})
     assert r.status_code == 200 and SENT[0]['To'] == 'me@example.com'
-    assert 'Ridgeline Rubbish Removal' in SENT[0]['From']
+    assert 'Ridgeline Property Care' in SENT[0]['From']
 
 
 def test_not_configured_gives_friendly_error_and_sends_nothing(admin, monkeypatch):
@@ -104,7 +104,7 @@ def test_invoice_email_marks_invoice_sent(admin):
                                                          'html': '<h1>Invoice</h1><p>Total $100</p>'})
     assert r.status_code == 200
     m = SENT[0]
-    assert m['Subject'] == 'Invoice INV-7 — Ridgeline Rubbish Removal'
+    assert m['Subject'] == 'Invoice INV-7 — Ridgeline Property Care'
     assert m.get_body(('html',)) is not None and 'Total $100' in m.get_body(('plain',)).get_content()
     saved = admin.get('/api/invoices').get_json()[0]
     assert saved['status'] == 'sent' and saved['emailed_to'] == 'boss@co.com'

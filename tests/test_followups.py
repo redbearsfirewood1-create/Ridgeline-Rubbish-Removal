@@ -57,7 +57,7 @@ def test_full_flow_no_then_no(admin):
     assert admin.get('/api/followups/pending').get_json()[0]['stage'] == 'before'
     SENT.clear()
     assert admin.post(f'/api/followups/{key}/answer', json={'paid': False}).get_json()['result'] == 'reminder'
-    assert SENT[-1]['To'] == 'boss@maccas.com' and 'Ridgeline Rubbish Removal' in SENT[-1]['From']
+    assert SENT[-1]['To'] == 'boss@maccas.com' and 'Ridgeline Property Care' in SENT[-1]['From']
     SENT.clear()
     FU().run_daily(today=DUE + timedelta(days=1), force=True)
     assert admin.get('/api/followups/pending').get_json()[0]['stage'] == 'after'
