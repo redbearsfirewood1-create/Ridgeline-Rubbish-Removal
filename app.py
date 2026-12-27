@@ -65,7 +65,9 @@ DATA_DIR     = os.environ.get('RIDGELINE_DATA_DIR') or os.path.join(os.path.dirn
 PHOTOS_DIR   = os.path.join(DATA_DIR, 'photos')
 from mailer import Mailer, MailError
 mailer = Mailer('Ridgeline Rubbish Removal', default_user='ridgelinesupport1@gmail.com',
-                log_path=os.path.join(DATA_DIR, 'email_log.json'))
+                log_path=os.path.join(DATA_DIR, 'email_log.json'),
+                logo_path=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'logo.png'),
+                logo_bg='#000000', accent='#2e6b2e')
 QUOTES_FILE   = os.path.join(DATA_DIR, 'quotes.json')
 INVOICES_FILE = os.path.join(DATA_DIR, 'invoices.json')
 EXPENSES_FILE= os.path.join(DATA_DIR, 'expenses.json')
@@ -3048,6 +3050,8 @@ def api_invoice_email(inv_id):
         if inv_id in invs:
             invs[inv_id]['emailed_to'] = to_email
             invs[inv_id]['emailed_at'] = sydney_now().isoformat()
+            if _clean_date(data.get('due_date')):
+                invs[inv_id]['due_date'] = _clean_date(data.get('due_date'))
             if invs[inv_id].get('status', 'draft') == 'draft':
                 invs[inv_id]['status'] = 'sent'
             _save_invoices(invs)
@@ -3123,6 +3127,64 @@ def api_email_checklist_report(cid):
         return jsonify(res)
     except MailError as e:
         return jsonify({'error': str(e)}), 400
+
+# ── Automatic payment follow-ups (see followups.py) ───────────────────────────
+from followups import FollowUps
+
+def _invoice_amount(inv):
+    sub   = sum(_num(i.get('total')) for i in inv.get('line_items') or [])
+    after = max(0.0, sub - _num(inv.get('discount')))
+    return round(after + after * _num(inv.get('gst_rate')) / 100, 2)
+
+def _fu_list():
+    out = []
+    for inv in _load_invoices().values():
+        bt = inv.get('bill_to') or {}
+        out.append({'key': f"inv:{inv.get('id')}", 'number': inv.get('invoice_number', ''),
+                    'customer': bt.get('company') or bt.get('contact') or '',
+                    'email': inv.get('emailed_to') or bt.get('email', ''), 'amount': _invoice_amount(inv),
+                    'due_date': inv.get('due_date', ''), 'paid': inv.get('status') == 'paid',
+                    'emailed': bool(inv.get('emailed_at'))})
+    return out
+
+def _fu_mark_paid(key):
+    inv_id = key.split(':', 1)[1]
+    invs = _load_invoices()
+    if inv_id not in invs:
+        return False
+    invs[inv_id]['status'] = 'paid'
+    invs[inv_id]['paid_at'] = sydney_now().isoformat(timespec='seconds')
+    _save_invoices(invs)
+    return True
+
+followups = FollowUps(
+    mailer, os.path.join(DATA_DIR, 'followups.json'),
+    {'list': _fu_list, 'mark_paid': _fu_mark_paid},
+    {'name': 'Ridgeline Rubbish Removal', 'color': '#2e6b2e', 'logo_bg': '#000000', 'phone': BUSINESS_PHONE or '0458 749 281',
+     'app_url': os.environ.get('APP_URL', 'https://ridgeline-rubbish-removal.onrender.com'),
+     'bank': {'name': 'Robert Mackay', 'bsb': '062-121', 'account': '1077 3420'}},
+    send_hour=8)
+
+@app.route('/api/followups/pending')
+@login_required
+def api_followups_pending():
+    return jsonify(followups.pending())
+
+@app.route('/api/followups/<path:key>/answer', methods=['POST'])
+@login_required
+def api_followups_answer(key):
+    body, status = followups.answer(key, bool((request.get_json(silent=True) or {}).get('paid')))
+    return jsonify(body), status
+
+@app.route('/api/followups/run', methods=['POST'])
+@login_required
+def api_followups_run():
+    """Run today's payment check now (normally runs automatically at 8am Sydney)."""
+    return jsonify(followups.run_daily(force=True))
+
+# Start the 8am scheduler on Render (not during tests or local checks)
+if os.environ.get('RENDER') or os.environ.get('FOLLOWUPS_SCHEDULER') == '1':
+    followups.start_scheduler(os.path.join(DATA_DIR, 'followups.lock'))
 
 # ─────────────────────────────────────────────────────────────────────────────
 if __name__ == '__main__':

@@ -26,10 +26,33 @@ class MailError(Exception):
 
 
 class Mailer:
-    def __init__(self, from_name, default_user='', log_path=None):
+    def __init__(self, from_name, default_user='', log_path=None, logo_path=None, logo_bg='#ffffff', accent='#333333'):
         self.from_name    = from_name
         self.default_user = default_user
         self.log_path     = log_path
+        self.logo_path, self.logo_bg, self.accent = logo_path, logo_bg, accent
+        self._logo_bytes  = None
+
+    def brand_logo(self):
+        """[(cid, bytes, mime)] for the company logo, or None."""
+        if self._logo_bytes is None:
+            self._logo_bytes = (self.logo_for_email(self.logo_path) if self.logo_path else None) or b''
+        return [('brandlogo', self._logo_bytes, 'image/png')] if self._logo_bytes else None
+
+    def branded_html(self, text):
+        """Wrap a plain-text email in a simple branded layout with the logo."""
+        import html as _h
+        paras = ''.join(f'<p style="margin:0 0 14px;">{_h.escape(p).replace(chr(10), "<br>")}</p>'
+                        for p in (text or '').strip().split('\n\n'))
+        name = _h.escape(self.from_name)
+        return (f'<!DOCTYPE html><html><body style="margin:0;background:#f4f4f4;font-family:Arial,sans-serif;">'
+                f'<div style="max-width:600px;margin:24px auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.08);">'
+                f'<div style="background:{self.logo_bg};padding:20px 30px;text-align:center;">'
+                f'<img src="cid:brandlogo" alt="{name}" width="220" style="display:inline-block;width:220px;max-width:70%;height:auto;border:0;"></div>'
+                f'<div style="background:{self.accent};height:6px;line-height:6px;font-size:0;">&nbsp;</div>'
+                f'<div style="padding:28px 30px;color:#333;font-size:14px;line-height:1.6;">{paras}</div>'
+                f'<div style="background:#f4f4f4;padding:14px 30px;text-align:center;font-size:11px;color:#999;">{name} &nbsp;|&nbsp; {_h.escape(self.user)}</div>'
+                f'</div></body></html>')
 
     # Read env at call time so changes on Render apply after restart and tests can patch them
     @property
@@ -66,9 +89,10 @@ class Mailer:
         # Stop header injection: no line breaks allowed in subject/name fields
         return re.sub(r'[\r\n]+', ' ', str(v or '')).strip()
 
-    def send(self, to, subject, text, html=None, attachments=None, reply_to=None, kind='email'):
+    def send(self, to, subject, text, html=None, attachments=None, reply_to=None, kind='email', inline_images=None):
         """
         Send an email. attachments = [(filename, bytes, 'application/pdf'), ...]
+        inline_images = [(content_id, bytes, 'image/png'), ...] shown in the HTML via <img src="cid:content_id">
         Returns {'sent': True, 'to': to}. Raises MailError with a friendly message.
         """
         to = (to or '').strip()
@@ -91,8 +115,18 @@ class Mailer:
         if rt and self.valid_address(rt):
             msg['Reply-To'] = rt
         msg.set_content(text or '')
+        if html is None and self.brand_logo():          # give plain-text emails the company logo too
+            html = self.branded_html(text)
+        if html and inline_images is None and 'cid:brandlogo' in html:
+            inline_images = self.brand_logo()
         if html:
             msg.add_alternative(html, subtype='html')
+            if inline_images:
+                html_part = msg.get_payload()[-1]
+                for cid, data, mime in inline_images:
+                    maintype, _, subtype = (mime or 'image/png').partition('/')
+                    html_part.add_related(data, maintype=maintype, subtype=subtype or 'png',
+                                          cid=f'<{cid}>', disposition='inline')
         for fname, data, mime in (attachments or []):
             maintype, _, subtype = (mime or 'application/octet-stream').partition('/')
             msg.add_attachment(data, maintype=maintype, subtype=subtype or 'octet-stream',
@@ -137,6 +171,31 @@ class Mailer:
                 os.replace(tmp, self.log_path)
             except OSError:
                 pass
+
+    @staticmethod
+    def logo_for_email(path, width=480):
+        """Logo bytes sized for email (small + sharp). Returns None if the file is missing."""
+        try:
+            from PIL import Image
+            import io
+            from PIL import ImageChops
+            im = Image.open(path).convert('RGB')
+            # Trim empty border (same colour as the corner) so the logo fills the header
+            bg = Image.new('RGB', im.size, im.getpixel((0, 0)))
+            box = ImageChops.difference(im, bg).convert('L').point(lambda v: 255 if v > 24 else 0).getbbox()
+            if box:
+                pad = round(max(box[2] - box[0], box[3] - box[1]) * 0.06)
+                im = im.crop((max(0, box[0] - pad), max(0, box[1] - pad),
+                              min(im.width, box[2] + pad), min(im.height, box[3] + pad)))
+            if im.width > width:
+                im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+            buf = io.BytesIO(); im.save(buf, 'PNG', optimize=True)
+            return buf.getvalue()
+        except Exception:
+            try:
+                with open(path, 'rb') as f: return f.read()
+            except OSError:
+                return None
 
     def history(self, limit=50):
         try:
