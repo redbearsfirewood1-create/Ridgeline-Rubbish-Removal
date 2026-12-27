@@ -26,6 +26,12 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 .section-title:first-child { margin-top: 0; }
 
 /* KPI grid */
+.period-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.period-btn { background:#1a1a1a; border:1px solid #2a2a2a; color:#aaa; font-size:13px; font-weight:700;
+  padding:8px 14px; border-radius:99px; cursor:pointer; }
+.period-btn:hover { color:#fff; border-color:#3d8b3d; }
+.period-btn.active { background:#3d8b3d; border-color:#3d8b3d; color:#fff; }
+.period-label { margin-left:auto; font-size:12px; color:#666; }
 .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .kpi { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 12px; padding: 16px 14px; }
 .kpi-val { font-size: 28px; font-weight: 900; color: #3d8b3d; line-height: 1; }
@@ -99,8 +105,14 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 
 <div class="page">
 
-  <!-- ── This Month ───────────────────────────────────── -->
-  <div class="section-title">This Month</div>
+  <!-- ── Period KPIs ──────────────────────────────────── -->
+  <div class="period-row">
+    <button class="period-btn active" data-p="month" onclick="setPeriod('month')">This Month</button>
+    <button class="period-btn" data-p="quarter" onclick="setPeriod('quarter')">This Quarter</button>
+    <button class="period-btn" data-p="year" onclick="setPeriod('year')">This Year</button>
+    <button class="period-btn" data-p="all" onclick="setPeriod('all')">All Time</button>
+    <span class="period-label" id="periodLabel"></span>
+  </div>
   <div class="kpi-grid">
     <div class="kpi"><div class="kpi-val" id="kpiRev">—</div><div class="kpi-lbl">Revenue</div></div>
     <div class="kpi"><div class="kpi-val" id="kpiExp">—</div><div class="kpi-lbl">Expenses</div></div>
@@ -139,13 +151,6 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
     <div class="rl-loading"><div class="rl-ring-sm"></div>Loading…</div>
   </div>
 
-  <!-- ── Pipeline (Rubbish Removal) ─────────────────── -->
-  <div class="section-title">Pipeline — Rubbish Removal</div>
-  <div class="kpi-grid">
-    <div class="kpi"><div class="kpi-val" id="kpiPending">—</div><div class="kpi-lbl">Pending Quotes</div></div>
-    <div class="kpi"><div class="kpi-val" id="kpiAccepted">—</div><div class="kpi-lbl">Accepted</div></div>
-  </div>
-
   <!-- ── Recent Quotes ───────────────────────────────── -->
   <div class="section-title">Recent Quotes</div>
   <div class="card" id="recentList"><div class="rl-loading"><div class="rl-ring-sm"></div>Loading…</div></div>
@@ -163,15 +168,46 @@ function fmtMins(m) {
   const h = Math.floor(m/60), r = Math.round(m%60);
   return r > 0 ? `${h}h ${r}m` : `${h}h`;
 }
+let PERIOD = 'month', DATA = null;
+
+function setPeriod(p) {
+  PERIOD = p;
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.toggle('active', b.dataset.p === p));
+  renderPeriod();
+}
+
+function renderPeriod() {
+  if (!DATA) return;
+  const per = (DATA.rev.periods || {})[PERIOD] || {revenue: 0, cleans: 0, start: ''};
+  const start = per.start;                                   // '' = all time
+  const exp = (DATA.combined || []).filter(e => !start || (e.date || '') >= start)
+                                   .reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+  const revenue = per.revenue || 0, profit = revenue - exp;
+  document.getElementById('kpiRev').textContent = fmt(revenue);
+  document.getElementById('kpiExp').textContent = fmt(exp);
+  const pEl = document.getElementById('kpiProfit');
+  pEl.textContent = (profit < 0 ? '−' : '') + fmt(profit);
+  pEl.style.color = profit >= 0 ? '#4caf50' : '#ef5350';
+  document.getElementById('kpiSites').textContent = per.cleans ?? 0;
+  const now = new Date();
+  const fmtD = d => new Date(d + 'T00:00:00').toLocaleDateString('en-AU', {month: 'short', year: 'numeric'});
+  const labels = {
+    month:   now.toLocaleDateString('en-AU', {month: 'long', year: 'numeric'}),
+    quarter: `Q${Math.floor(now.getMonth() / 3) + 1} ${now.getFullYear()}`,
+    year:    `Year ${now.getFullYear()}`,
+    all:     DATA.rev.first_activity_date ? `All time — since ${fmtD(DATA.rev.first_activity_date)}` : 'All time',
+  };
+  document.getElementById('periodLabel').textContent = labels[PERIOD];
+}
+
 const DAY_SHORT = {Monday:'Mon',Tuesday:'Tue',Wednesday:'Wed',Thursday:'Thu',Friday:'Fri',Saturday:'Sat',Sunday:'Sun'};
 
 async function load() {
   // Fetch all data sources in parallel
-  const [rev, kpis, combined, stats, quotes] = await Promise.all([
+  const [rev, kpis, combined, quotes] = await Promise.all([
     fetch('/api/revenue-summary').then(r=>{ if(!r.ok) throw new Error('rev '+r.status); return r.json(); }),
     fetch('/api/cleaning-kpis').then(r=>{ if(!r.ok) throw new Error('kpi '+r.status); return r.json(); }),
     fetch('/api/expenses/combined').then(r=>{ if(!r.ok) throw new Error('exp '+r.status); return r.json(); }),
-    fetch('/api/stats').then(r=>r.json()).catch(()=>({total_quotes:0,pending_quotes:0,accepted_quotes:0})),
     fetch('/api/quotes').then(r=>r.json()).catch(()=>[]),
   ]);
 
@@ -183,12 +219,8 @@ async function load() {
                                     .reduce((s,e) => s + (parseFloat(e.amount)||0), 0);
   const monthProfit = monthRev - monthExp;
 
-  document.getElementById('kpiRev').textContent    = fmt(monthRev);
-  document.getElementById('kpiExp').textContent    = fmt(monthExp);
-  const kpiProfitEl = document.getElementById('kpiProfit');
-  kpiProfitEl.textContent = fmt(monthProfit);
-  kpiProfitEl.style.color = monthProfit >= 0 ? '#4caf50' : '#ef5350';
-  document.getElementById('kpiSites').textContent  = kpis.total_sites_cleaned ?? 0;
+  DATA = {rev, combined};
+  renderPeriod();
 
   // ── Month Summary ────────────────────────────────────────────────────────
   document.getElementById('mContracted').textContent = fmt(rev.month_contracted);
@@ -235,10 +267,6 @@ async function load() {
       </div>`;
     }).join('');
   }
-
-  // ── Pipeline ─────────────────────────────────────────────────────────────
-  document.getElementById('kpiPending').textContent  = stats.pending_quotes  ?? 0;
-  document.getElementById('kpiAccepted').textContent = stats.accepted_quotes ?? 0;
 
   // ── Recent Quotes ────────────────────────────────────────────────────────
   const recent = quotes.slice(0,8);
