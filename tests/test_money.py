@@ -136,7 +136,7 @@ def test_one_off_invoice_without_client(admin):
 
 def test_email_invoice_refuses_when_not_configured(admin):
     r = admin.post('/api/invoices/abc/email', json={'to_email': 'x@example.com', 'html': '<p>hi</p>'})
-    assert r.status_code == 500 and 'not configured' in r.get_json()['error']
+    assert r.status_code == 400 and 'SMTP_PASS' in r.get_json()['error']
 
 
 # ── Expenses ────────────────────────────────────────────────────────────────
