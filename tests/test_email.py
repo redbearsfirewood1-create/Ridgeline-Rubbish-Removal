@@ -75,7 +75,7 @@ def test_email_client_uses_their_address_and_greets_them(admin, seeded):
     assert r.status_code == 200
     m = SENT[0]
     assert m['To'] == 'jane@example.com' and m['Subject'] == 'Christmas hours'
-    body = m.get_content()
+    body = m.get_body(('plain',)).get_content()
     assert body.startswith('Hi Jane,') and 'We are closed 25th.' in body
     assert m['Reply-To'] == 'ridgelinesupport1@gmail.com'
 
