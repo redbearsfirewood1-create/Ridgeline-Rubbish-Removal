@@ -798,7 +798,13 @@ def api_revenue_summary():
     now         = sydney_now()
     week_start  = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    quarter_start = month_start.replace(month=((now.month - 1) // 3) * 3 + 1)
+    year_start  = month_start.replace(month=1)
     wa = ma = wl = ml = 0.0
+    # Longer periods for the dashboard toggles: revenue, labour, cleans
+    per = {k: {'rev': 0.0, 'lab': 0.0, 'cleans': 0} for k in ('month', 'quarter', 'year', 'all')}
+    starts = {'month': month_start, 'quarter': quarter_start, 'year': year_start, 'all': None}
+    first_activity = []
 
     for cl in checklists:
         raw = cl.get('submitted_at') or cl.get('date') or ''
@@ -813,6 +819,10 @@ def api_revenue_summary():
             wa += srv['per_visit_revenue']; wl += srv['per_visit_labor']
         if sub_dt >= month_start:
             ma += srv['per_visit_revenue']; ml += srv['per_visit_labor']
+        first_activity.append(sub_dt.date().isoformat())
+        for k, st in starts.items():
+            if st is None or sub_dt >= st:
+                per[k]['rev'] += srv['per_visit_revenue']; per[k]['lab'] += srv['per_visit_labor']; per[k]['cleans'] += 1
 
     # Add PAID invoices to actual revenue
     def _inv_total(inv):
@@ -837,6 +847,10 @@ def api_revenue_summary():
             total = _inv_total(inv)
             if inv_dt >= week_start:  wa += total
             if inv_dt >= month_start: ma += total
+            first_activity.append(d_str)
+            for k, st in starts.items():
+                if st is None or inv_dt >= st:
+                    per[k]['rev'] += total
     except Exception:
         pass  # invoices.json missing or malformed — skip gracefully
 
@@ -851,6 +865,11 @@ def api_revenue_summary():
         'month_actual_revenue':     round(ma, 2),
         'month_actual_labor':       round(ml, 2),
         'month_actual_profit':      round(ma - ml, 2),
+        # Dashboard period toggles (revenue = cleans + paid invoices; labour = cleaner pay for those cleans)
+        'periods': {k: {'revenue': round(v['rev'], 2), 'labor': round(v['lab'], 2), 'cleans': v['cleans'],
+                        'start': starts[k].date().isoformat() if starts[k] else ''}
+                    for k, v in per.items()},
+        'first_activity_date': min(first_activity) if first_activity else '',
         'sites': sites_summary,
     })
 
@@ -2765,23 +2784,12 @@ def api_expenses_combined():
     templates  = get_templates()
     checklists = load_json(CHECKLISTS_FILE)
 
-    # Build per-site labour rate lookup
+    # Build per-site labour rate lookup (per clean) — same pricing helper as the dashboard
     labour_map = {}
     for sid, t in templates.items():
-        sc      = scfg.get(sid, {})
-        pricing = sc.get('pricing', {})
-        stype   = sc.get('site_type', 'restaurant')
-        has_k   = sc.get('has_kitchen', t.get('has_kitchen', False))
-        if stype == 'restaurant':
-            rate = float(pricing.get('dining_cleaner_rate') or 0)
-            if has_k: rate += float(pricing.get('kitchen_cleaner_rate') or 0)
-        elif stype == 'office':
-            rate = float(pricing.get('office_cleaner_rate') or 0)
-        elif stype == 'construction':
-            rate = float(pricing.get('construction_cleaner_rate') or 0)
-        else:
-            rate = 0.0
-        labour_map[sid] = {'name': sc.get('name', t.get('name', sid)), 'rate': rate}
+        sc = scfg.get(sid, {})
+        _, w_lab, days = site_weekly_figures(sc, t)
+        labour_map[sid] = {'name': sc.get('name', t.get('name', sid)), 'rate': round(w_lab / days, 2)}
 
     labour_entries = []
     for cl in checklists:
