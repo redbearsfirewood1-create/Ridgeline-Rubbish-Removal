@@ -1,0 +1,28 @@
+# Runs the full Ridgeline test suite on every push and pull request.
+# render.yaml is set to only deploy after these checks pass, so broken code never goes live.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - uses: actions/setup-node@v4      # used to syntax-check the JavaScript in every page
+        with:
+          node-version: '20'
+
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Pre-deploy checks + full test suite
+        run: python check_deploy.py
