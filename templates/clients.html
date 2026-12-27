@@ -46,6 +46,9 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 .btn-edit:hover{border-color:#3d8b3d;color:#3d8b3d;}
 .btn-del{background:#111;border:1px solid #333;color:#666;padding:7px 14px;border-radius:8px;font-size:12px;cursor:pointer;}
 .btn-del:hover{border-color:#b71c1c;color:#ef5350;}
+.btn-mail{background:#1f2e1f;border:1px solid #3d8b3d;color:#7bd17b;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;}
+.btn-mail:hover{background:#2a402a;color:#fff;}
+@media(max-width:480px){.client-card{flex-wrap:wrap;}.client-actions{width:100%;}.client-actions button{flex:1;}}
 
 /* Edit modal */
 .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;overflow-y:auto;}
@@ -146,6 +149,7 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 </head>
 <body>
 {% include '_loader.html' %}
+{% include '_email.html' %}
 
 <div class="topbar">
   <a href="/home" class="topbar-logo"><img src="/static/logo.png" alt="Ridgeline" onerror="this.style.display='none'"></a>
@@ -156,6 +160,8 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 <div class="wrap">
   <div class="page-title">🏢 Client Accounts</div>
   <div class="page-sub">Manage client portal access — clients see checklists but not employee names</div>
+
+  <div id="emailStatus" class="em-banner"><span class="em-dot"></span><span class="em-msg">Checking email…</span></div>
 
   <div class="info-box">
     ℹ️ Clients can log in at <strong>/client/login</strong>. They see the dashboard and calendar with completed checklists and can download PDFs with photos. Employee names are hidden.
@@ -263,7 +269,20 @@ let allClients = [];
 let editingId  = null;
 let allSites   = [];
 
+function emailClient(id) {
+  const c = allClients.find(x => x.id === id);
+  if (!c) return;
+  openEmailComposer({
+    title: 'Email ' + (c.business_name || c.name),
+    to: c.email || '',
+    subject: '',
+    message: '',
+    endpoint: `/api/clients/${encodeURIComponent(id)}/email`,
+  });
+}
+
 async function init() {
+  renderEmailStatus('emailStatus');
   // Load sites for checkboxes
   try {
     const r = await fetch('/api/sites');
@@ -316,6 +335,7 @@ function renderClients() {
         <div class="client-sites-tag">${siteLabel}</div>
       </div>
       <div class="client-actions">
+        <button class="btn-mail" onclick="emailClient('${c.id}')" title="${c.email ? 'Email ' + c.email : 'Add an email address first'}">✉️ Email</button>
         <button class="btn-edit" onclick="openEdit('${c.id}')">Edit</button>
         <button class="btn-del" onclick="deleteClient('${c.id}','${c.name}')">✕</button>
       </div>

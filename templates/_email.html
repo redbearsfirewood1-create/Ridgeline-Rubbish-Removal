@@ -1,0 +1,119 @@
+{# Shared email composer + status banner. Include once per page: {% include '_email.html' %}
+   Theme colours come from --em-accent (set below per app). #}
+<style>
+:root{--em-accent:#3d8b3d;--em-accent-hi:#4caf50;--em-tint:#1f2e1f;}
+.em-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#151515;border:1px solid #2a2a2a;border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:#bbb;}
+.em-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;background:#555;}
+.em-banner.ok .em-dot{background:var(--em-accent-hi);box-shadow:0 0 8px var(--em-accent-hi);}
+.em-banner.off .em-dot{background:#ffb74d;}
+.em-banner .em-msg{flex:1;min-width:180px;}
+.em-banner button{background:#1a1a1a;border:1px solid #333;color:#ddd;font-size:12px;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;}
+.em-banner button:hover{border-color:var(--em-accent);color:#fff;}
+.em-modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:5000;align-items:flex-start;justify-content:center;padding:40px 12px;overflow-y:auto;}
+.em-modal-bg.open{display:flex;}
+.em-modal{background:#121212;border:1px solid #2a2a2a;border-radius:18px;width:100%;max-width:520px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:emIn .18s ease-out;}
+@keyframes emIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.em-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.em-title{font-size:16px;font-weight:900;color:#fff;}
+.em-x{background:none;border:none;color:#777;font-size:24px;line-height:1;cursor:pointer;}
+.em-x:hover{color:#ccc;}
+.em-label{font-size:11px;font-weight:700;color:#888;margin:10px 0 5px;text-transform:uppercase;letter-spacing:.4px;}
+.em-input,.em-text{width:100%;background:#0d0d0d;border:1px solid #333;color:#f0f0f0;font:inherit;font-size:14px;padding:11px 12px;border-radius:10px;outline:none;}
+.em-input:focus,.em-text:focus{border-color:var(--em-accent);}
+.em-text{min-height:150px;resize:vertical;line-height:1.5;}
+.em-attach{margin-top:10px;font-size:12px;color:#aaa;background:#1a1a1a;border:1px dashed #333;border-radius:8px;padding:8px 10px;}
+.em-foot{display:flex;align-items:center;gap:10px;margin-top:16px;}
+.em-status{flex:1;font-size:12px;color:#888;}
+.em-status.err{color:#ef5350;} .em-status.ok{color:var(--em-accent-hi);}
+.em-send{background:var(--em-accent);border:none;color:#fff;font-size:14px;font-weight:800;padding:11px 22px;border-radius:10px;cursor:pointer;}
+.em-send:disabled{opacity:.5;cursor:default;}
+.em-send:not(:disabled):hover{filter:brightness(1.1);}
+</style>
+
+<div class="em-modal-bg" id="emModal" onclick="if(event.target===this)emClose()">
+  <div class="em-modal" role="dialog" aria-modal="true" aria-labelledby="emTitle">
+    <div class="em-head">
+      <div class="em-title" id="emTitle">Send email</div>
+      <button class="em-x" onclick="emClose()" aria-label="Close">×</button>
+    </div>
+    <div class="em-label">To</div>
+    <input class="em-input" id="emTo" type="email" placeholder="name@example.com" autocomplete="email">
+    <div id="emSubjectWrap">
+      <div class="em-label">Subject</div>
+      <input class="em-input" id="emSubject" maxlength="200">
+    </div>
+    <div id="emMessageWrap">
+      <div class="em-label">Message</div>
+      <textarea class="em-text" id="emMessage" placeholder="Write your message…"></textarea>
+    </div>
+    <div class="em-attach" id="emAttach" style="display:none"></div>
+    <div class="em-foot">
+      <div class="em-status" id="emStatus"></div>
+      <button class="em-send" id="emSend" onclick="emSend()">Send ✉️</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  let cfg = null;
+  const $ = id => document.getElementById(id);
+
+  /* openEmailComposer({title, to, subject, message, attachNote, endpoint,
+       fields:{to:'to', subject:'subject', message:'message'}, hideSubject, hideMessage, extra:{}, onSent}) */
+  window.openEmailComposer = function(opts){
+    cfg = Object.assign({fields:{to:'to', subject:'subject', message:'message'}, extra:{}}, opts||{});
+    $('emTitle').textContent   = cfg.title || 'Send email';
+    $('emTo').value            = cfg.to || '';
+    $('emSubject').value       = cfg.subject || '';
+    $('emMessage').value       = cfg.message || '';
+    $('emSubjectWrap').style.display = cfg.hideSubject ? 'none' : '';
+    $('emMessageWrap').style.display = cfg.hideMessage ? 'none' : '';
+    $('emAttach').style.display = cfg.attachNote ? '' : 'none';
+    $('emAttach').textContent  = cfg.attachNote ? '📎 ' + cfg.attachNote : '';
+    $('emStatus').textContent = ''; $('emStatus').className = 'em-status';
+    $('emSend').disabled = false; $('emSend').textContent = 'Send ✉️';
+    $('emModal').classList.add('open');
+    setTimeout(() => ($('emTo').value ? (cfg.hideMessage ? $('emSend') : $('emMessage')) : $('emTo')).focus(), 50);
+  };
+  window.emClose = function(){ $('emModal').classList.remove('open'); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') emClose(); });
+
+  window.emSend = async function(){
+    const to = $('emTo').value.trim();
+    const st = $('emStatus');
+    if (!/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(to)) { st.className='em-status err'; st.textContent='Enter a valid email address.'; $('emTo').focus(); return; }
+    if (!cfg.hideSubject && !$('emSubject').value.trim()) { st.className='em-status err'; st.textContent='Add a subject.'; return; }
+    if (!cfg.hideMessage && !$('emMessage').value.trim()) { st.className='em-status err'; st.textContent='Write a message.'; return; }
+    const body = Object.assign({}, cfg.extra);
+    body[cfg.fields.to] = to;
+    if (!cfg.hideSubject) body[cfg.fields.subject] = $('emSubject').value.trim();
+    if (!cfg.hideMessage) body[cfg.fields.message] = $('emMessage').value.trim();
+    $('emSend').disabled = true; $('emSend').textContent = 'Sending…';
+    st.className = 'em-status'; st.textContent = '';
+    try {
+      const r = await fetch(cfg.endpoint, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) throw new Error(d.error || 'Could not send — please try again.');
+      st.className = 'em-status ok'; st.textContent = '✅ Sent to ' + to;
+      $('emSend').textContent = 'Sent';
+      if (cfg.onSent) cfg.onSent(to, d);
+      setTimeout(emClose, 1400);
+    } catch(e) {
+      st.className = 'em-status err'; st.textContent = e.message;
+      $('emSend').disabled = false; $('emSend').textContent = 'Try again';
+    }
+  };
+
+  /* Shows "Email ready / not switched on" with a Send test button */
+  window.renderEmailStatus = async function(elId){
+    const el = $(elId); if (!el) return;
+    try {
+      const s = await (await fetch('/api/email/status')).json();
+      el.className = 'em-banner ' + (s.configured ? 'ok' : 'off');
+      el.innerHTML = `<span class="em-dot"></span><span class="em-msg"><strong>Email:</strong> ${s.message}</span>` +
+        (s.configured ? `<button onclick="openEmailComposer({title:'Send a test email', to:'${s.from}', endpoint:'/api/email/test', hideSubject:true, hideMessage:true})">Send test</button>` : '');
+    } catch(e) { el.style.display = 'none'; }
+  };
+})();
+</script>

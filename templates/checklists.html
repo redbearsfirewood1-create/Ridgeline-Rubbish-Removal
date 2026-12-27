@@ -123,6 +123,7 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 </head>
 <body>
 {% include '_loader.html' %}
+{% if not is_client %}{% include '_email.html' %}{% endif %}
 
 <div class="topbar">
   {% if is_client %}
@@ -363,11 +364,34 @@ function viewDetail(id) {
     </div>
   </div>`;
 
-  if (!IS_CLIENT) html += `<div id="photoAdmin" data-cid="${cl.id}"></div>`;
+  if (!IS_CLIENT) {
+    html += `<div style="display:flex;gap:8px;margin-top:16px;">
+      <a class="btn-pdf2" href="${PDF_BASE}/${cl.id}/pdf" target="_blank" style="flex:1;text-align:center;">📄 View PDF</a>
+      <button class="btn-view" style="flex:1;" onclick="emailReport('${cl.id}')">✉️ Email report to client</button>
+    </div>`;
+    html += `<div id="photoAdmin" data-cid="${cl.id}"></div>`;
+  }
 
   document.getElementById('detailBody').innerHTML = html;
   document.getElementById('detailModal').classList.add('open');
   if (!IS_CLIENT) loadPhotoAdmin(cl.id);
+}
+
+async function emailReport(cid) {
+  const cl = allChecklists.find(c => c.id === cid) || {};
+  let to = '';
+  try {
+    const clients = await (await fetch('/api/clients')).json();
+    const owner = clients.find(c => c.active !== false && (c.sites || []).includes(cl.site_id) && c.email);
+    if (owner) to = owner.email;
+  } catch(e) {}
+  openEmailComposer({
+    title: 'Email cleaning report',
+    to,
+    endpoint: `/api/checklist/${encodeURIComponent(cid)}/email-report`,
+    hideSubject: true, hideMessage: true,
+    attachNote: `Cleaning report PDF — ${cl.site_name || cl.site_id || ''} ${cl.date || ''} (photos + sign-off, cleaner name hidden)`,
+  });
 }
 
 // ── Admin: proof photos (view, add missing, replace, remove) ────────────────
