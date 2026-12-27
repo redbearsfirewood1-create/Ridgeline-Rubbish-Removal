@@ -64,7 +64,7 @@ BUSINESS_PHONE = os.environ.get('BUSINESS_PHONE', '')
 DATA_DIR     = os.environ.get('RIDGELINE_DATA_DIR') or os.path.join(os.path.dirname(__file__), 'data')
 PHOTOS_DIR   = os.path.join(DATA_DIR, 'photos')
 from mailer import Mailer, MailError
-mailer = Mailer('Ridgeline Rubbish Removal', default_user='ridgelinesupport1@gmail.com',
+mailer = Mailer('Ridgeline Property Care', default_user='ridgelinesupport1@gmail.com',
                 log_path=os.path.join(DATA_DIR, 'email_log.json'),
                 logo_path=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'logo.png'),
                 logo_bg='#000000', accent='#2e6b2e')
@@ -385,7 +385,7 @@ def _build_invoice_pdf(q):
     # Header bar
     c.setFillColor(GREEN)
     c.rect(0, H - 80, W, 80, fill=1, stroke=0)
-    txt('RIDGELINE RUBBISH REMOVAL', M, H - 30, 'Helvetica-Bold', 18, HexColor('#ffffff'))
+    txt('RIDGELINE PROPERTY CARE', M, H - 30, 'Helvetica-Bold', 18, HexColor('#ffffff'))
     txt('TAX INVOICE', W - M, H - 30, 'Helvetica-Bold', 18, HexColor('#ffffff'), 'right')
     txt('620 Merrylands Road, Greystanes NSW 2145', M, H - 52, 'Helvetica', 11, HexColor('#ccffcc'))
     txt(f"Quote: {q.get('quote_number','')}", W - M, H - 52, 'Helvetica', 11, HexColor('#ccffcc'), 'right')
@@ -483,7 +483,7 @@ def _build_invoice_pdf(q):
     # Footer
     c.setFillColor(HexColor('#f5f5f5'))
     c.rect(0, 0, W, 50, fill=1, stroke=0)
-    txt('Thank you for choosing Ridgeline Services', W/2, 30,
+    txt('Thank you for choosing Ridgeline Property Care', W/2, 30,
         'Helvetica-Bold', 10, GREEN, 'center')
     txt(f'{BUSINESS_PHONE}  |  {BASE_ADDRESS}', W/2, 16,
         'Helvetica', 9, GREY, 'center')
@@ -520,11 +520,11 @@ def api_send_invoice(qid):
              f"Quote: {qnum}\n"
              f"Address: {q.get('address','')}\n"
              f"Total: ${total:.2f}\n\n"
-             f"Thank you for choosing Ridgeline Rubbish Removal!\n"
+             f"Thank you for choosing Ridgeline Property Care!\n"
              f"{BUSINESS_PHONE}")
     try:
         pdf = _build_invoice_pdf(q).read()
-        return jsonify(mailer.send(recipient, f'Invoice {qnum} — Ridgeline Rubbish Removal', body,
+        return jsonify(mailer.send(recipient, f'Invoice {qnum} — Ridgeline Property Care', body,
                                    attachments=[(f'Invoice_{qnum}.pdf', pdf, 'application/pdf')],
                                    kind='quote invoice'))
     except MailError as e:
@@ -2107,7 +2107,7 @@ def _build_checklist_pdf(cl, hide_employee=False, include_photos=True):
 
         c.setFont('Helvetica-Bold', 14)
         c.setFillColor(HexColor('#ffffff'))
-        c.drawString(txt_x, H - 28, 'RIDGELINE SERVICES — CLEANING CHECKLIST')
+        c.drawString(txt_x, H - 28, 'RIDGELINE PROPERTY CARE — CLEANING CHECKLIST')
         c.setFont('Helvetica-Bold', 11)
         c.drawString(txt_x, H - 46, cl.get('site_name',''))
 
@@ -2136,7 +2136,7 @@ def _build_checklist_pdf(cl, hide_employee=False, include_photos=True):
         c.rect(0, 0, W, 36, fill=1, stroke=0)
         c.setFont('Helvetica', 9)
         c.setFillColor(GREEN)
-        c.drawCentredString(W/2, 14, 'Ridgeline Services  ·  0458 749 281  ·  Tick each item on completion')
+        c.drawCentredString(W/2, 14, 'Ridgeline Property Care  ·  0458 749 281  ·  Tick each item on completion')
 
     def new_page():
         draw_footer()
@@ -3042,9 +3042,9 @@ def api_invoice_email(inv_id):
     text = re.sub(r'<(script|style)[^>]*>.*?</\1>', '', inv_html, flags=re.S | re.I)
     text = re.sub(r'<br\s*/?>|</(p|div|tr|h\d)>', '\n', text, flags=re.I)
     text = re.sub(r'<[^>]+>', '', text)
-    text = re.sub(r'\n\s*\n+', '\n\n', text).strip() or f'Invoice {inv_num} from Ridgeline Rubbish Removal.'
+    text = re.sub(r'\n\s*\n+', '\n\n', text).strip() or f'Invoice {inv_num} from Ridgeline Property Care.'
     try:
-        mailer.send(to_email, f'Invoice {inv_num} — Ridgeline Rubbish Removal', text,
+        mailer.send(to_email, f'Invoice {inv_num} — Ridgeline Property Care', text,
                     html=inv_html or None, kind='invoice')
         invs = _load_invoices()                     # remember it was sent
         if inv_id in invs:
@@ -3092,7 +3092,7 @@ def api_email_client(cid):
     message = (data.get('message') or '').strip()
     name    = (client.get('name') or '').split(' ')[0]
     body    = message if message.lower().startswith(('hi', 'hello', 'dear')) or not name else f'Hi {name},\n\n{message}'
-    body   += f'\n\n— Ridgeline Rubbish Removal\n{BUSINESS_PHONE}'.rstrip()
+    body   += f'\n\n— Ridgeline Property Care\n{BUSINESS_PHONE}'.rstrip()
     try:
         return jsonify(mailer.send(to, data.get('subject', ''), body if message else '', kind='client message'))
     except MailError as e:
@@ -3120,7 +3120,7 @@ def api_email_checklist_report(cid):
         body = (f"Hi,\n\nPlease find the cleaning report for {site} on {date_s} attached — "
                 f"{cl.get('done_tasks', 0)} of {cl.get('total_tasks', 0)} tasks completed, with photos and manager sign-off.\n\n"
                 f"You can also view every report any time in your client portal.\n\n"
-                f"— Ridgeline Rubbish Removal\n{BUSINESS_PHONE}")
+                f"— Ridgeline Property Care\n{BUSINESS_PHONE}")
         res = mailer.send(to, f'Cleaning report — {site} — {date_s}', body,
                           attachments=[(f"Cleaning_Report_{cl.get('date','')}.pdf", pdf, 'application/pdf')],
                           kind='cleaning report')
@@ -3160,7 +3160,7 @@ def _fu_mark_paid(key):
 followups = FollowUps(
     mailer, os.path.join(DATA_DIR, 'followups.json'),
     {'list': _fu_list, 'mark_paid': _fu_mark_paid},
-    {'name': 'Ridgeline Rubbish Removal', 'color': '#2e6b2e', 'logo_bg': '#000000', 'phone': BUSINESS_PHONE or '0458 749 281',
+    {'name': 'Ridgeline Property Care', 'color': '#2e6b2e', 'logo_bg': '#000000', 'phone': BUSINESS_PHONE or '0458 749 281',
      'app_url': os.environ.get('APP_URL', 'https://ridgeline-rubbish-removal.onrender.com'),
      'bank': {'name': 'Robert Mackay', 'bsb': '062-121', 'account': '1077 3420'}},
     send_hour=8)
