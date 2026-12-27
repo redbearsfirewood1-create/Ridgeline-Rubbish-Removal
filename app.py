@@ -56,13 +56,16 @@ USERNAME     = os.environ.get('APP_USER', 'admin')
 PASSWORD     = os.environ.get('APP_PASS', 'ridgeline2024')
 GOOGLE_MAPS  = os.environ.get('GOOGLE_MAPS_KEY', '')
 BASE_ADDRESS = '620 Merrylands Road, Greystanes NSW 2145'
-SMTP_USER    = os.environ.get('SMTP_USER', '')
+SMTP_USER    = os.environ.get('SMTP_USER', 'ridgelinesupport1@gmail.com')
 SMTP_PASS    = os.environ.get('SMTP_PASS', '')   # Gmail App Password
 BUSINESS_PHONE = os.environ.get('BUSINESS_PHONE', '')
 
 # RIDGELINE_DATA_DIR lets the test suite run against a throwaway folder so real data is never touched.
 DATA_DIR     = os.environ.get('RIDGELINE_DATA_DIR') or os.path.join(os.path.dirname(__file__), 'data')
 PHOTOS_DIR   = os.path.join(DATA_DIR, 'photos')
+from mailer import Mailer, MailError
+mailer = Mailer('Ridgeline Rubbish Removal', default_user='ridgelinesupport1@gmail.com',
+                log_path=os.path.join(DATA_DIR, 'email_log.json'))
 QUOTES_FILE   = os.path.join(DATA_DIR, 'quotes.json')
 INVOICES_FILE = os.path.join(DATA_DIR, 'invoices.json')
 EXPENSES_FILE= os.path.join(DATA_DIR, 'expenses.json')
@@ -502,51 +505,28 @@ def api_invoice_pdf(qid):
 @app.route('/api/quotes/<qid>/send-invoice', methods=['POST'])
 @login_required
 def api_send_invoice(qid):
-    if not SMTP_PASS:
-        return jsonify({'error': 'Email not configured. Add SMTP_USER and SMTP_PASS to Render env vars.'}), 500
     quotes = load_json(QUOTES_FILE)
     q = next((x for x in quotes if x['id'] == qid), None)
     if not q:
-        return ('Not found', 404)
-
+        return jsonify({'error': 'Quote not found'}), 404
     data      = request.get_json() or {}
-    recipient = data.get('email', '').strip()
-    if not recipient:
-        return jsonify({'error': 'No email address provided'}), 400
-
+    recipient = (data.get('email') or q.get('email') or '').strip()
+    qnum  = q.get('quote_number', qid)
+    total = _num(q.get('total'))
+    body  = (f"Hi {q.get('customer_name','')},\n\n"
+             f"Please find your invoice attached.\n\n"
+             f"Quote: {qnum}\n"
+             f"Address: {q.get('address','')}\n"
+             f"Total: ${total:.2f}\n\n"
+             f"Thank you for choosing Ridgeline Rubbish Removal!\n"
+             f"{BUSINESS_PHONE}")
     try:
-        pdf_buf  = _build_invoice_pdf(q)
-        qnum     = q.get('quote_number', qid)
-        msg      = MIMEMultipart()
-        msg['From']    = f'Ridgeline Services <{SMTP_USER}>'
-        msg['To']      = recipient
-        msg['Subject'] = f'Invoice {qnum} — Ridgeline Services'
-
-        total = q.get('total', 0)
-        body  = (f"Hi {q.get('customer_name','')},\n\n"
-                 f"Please find your invoice attached.\n\n"
-                 f"Quote: {qnum}\n"
-                 f"Address: {q.get('address','')}\n"
-                 f"Total: ${total:.2f}\n\n"
-                 f"Thank you for choosing Ridgeline Services!\n"
-                 f"{BUSINESS_PHONE}  |  {BASE_ADDRESS}")
-        msg.attach(MIMEText(body, 'plain'))
-
-        pdf_part = MIMEApplication(pdf_buf.read(), _subtype='pdf')
-        pdf_part.add_header('Content-Disposition', 'attachment', filename=f'Invoice_{qnum}.pdf')
-        msg.attach(pdf_part)
-
-        with smtplib.SMTP('smtp.gmail.com', 587, timeout=20) as srv:
-            srv.ehlo(); srv.starttls()
-            srv.login(SMTP_USER, SMTP_PASS)
-            srv.send_message(msg)
-
-        return jsonify({'sent': True, 'to': recipient})
-
-    except smtplib.SMTPAuthenticationError:
-        return jsonify({'error': 'Gmail login failed. Check SMTP_PASS is a valid App Password.'}), 500
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        pdf = _build_invoice_pdf(q).read()
+        return jsonify(mailer.send(recipient, f'Invoice {qnum} — Ridgeline Rubbish Removal', body,
+                                   attachments=[(f'Invoice_{qnum}.pdf', pdf, 'application/pdf')],
+                                   kind='quote invoice'))
+    except MailError as e:
+        return jsonify({'error': str(e)}), 400
 
 # ── KM fee API ────────────────────────────────────────────────────────────────
 @app.route('/api/collection-fee')
@@ -3045,27 +3025,96 @@ def api_invoice_delete_new(inv_id):
 @app.route('/api/invoices/<inv_id>/email', methods=['POST'])
 @login_required
 def api_invoice_email(inv_id):
-    if not SMTP_PASS:
-        return jsonify({'error': 'Email not configured. Add SMTP_USER and SMTP_PASS to Render env vars.'}), 500
     data     = request.json or {}
-    to_email = data.get('to_email', '').strip()
-    inv_html = data.get('html', '')
+    to_email = (data.get('to_email') or '').strip()
+    inv_html = data.get('html', '') or ''
     inv_num  = data.get('invoice_number', inv_id)
-    if not to_email:
-        return jsonify({'error': 'No recipient email provided'}), 400
+    text = re.sub(r'<(script|style)[^>]*>.*?</\1>', '', inv_html, flags=re.S | re.I)
+    text = re.sub(r'<br\s*/?>|</(p|div|tr|h\d)>', '\n', text, flags=re.I)
+    text = re.sub(r'<[^>]+>', '', text)
+    text = re.sub(r'\n\s*\n+', '\n\n', text).strip() or f'Invoice {inv_num} from Ridgeline Rubbish Removal.'
     try:
-        msg = MIMEMultipart('alternative')
-        msg['Subject'] = f'Invoice {inv_num} — Ridgeline Rubbish Removal'
-        msg['From']    = f'Ridgeline Rubbish Removal <{SMTP_USER}>'
-        msg['To']      = to_email
-        msg.attach(MIMEText(inv_html, 'html'))
-        with smtplib.SMTP('smtp.gmail.com', 587, timeout=20) as srv:
-            srv.ehlo(); srv.starttls(); srv.ehlo()
-            srv.login(SMTP_USER, SMTP_PASS)
-            srv.sendmail(SMTP_USER, [to_email], msg.as_string())
-        return jsonify({'success': True})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        mailer.send(to_email, f'Invoice {inv_num} — Ridgeline Rubbish Removal', text,
+                    html=inv_html or None, kind='invoice')
+        invs = _load_invoices()                     # remember it was sent
+        if inv_id in invs:
+            invs[inv_id]['emailed_to'] = to_email
+            invs[inv_id]['emailed_at'] = sydney_now().isoformat()
+            if invs[inv_id].get('status', 'draft') == 'draft':
+                invs[inv_id]['status'] = 'sent'
+            _save_invoices(invs)
+        return jsonify({'success': True, 'to': to_email})
+    except MailError as e:
+        return jsonify({'error': str(e)}), 400
+
+# ── Email: status, test, history, contact a client, send a cleaning report ────
+@app.route('/api/email/status')
+@login_required
+def api_email_status():
+    return jsonify(mailer.status())
+
+@app.route('/api/email/test', methods=['POST'])
+@login_required
+def api_email_test():
+    to = ((request.get_json() or {}).get('to') or mailer.user).strip()
+    try:
+        return jsonify(mailer.send(to, 'Test email from your Ridgeline app',
+                                   'Email is working. Invoices and client messages will send from this address.',
+                                   kind='test'))
+    except MailError as e:
+        return jsonify({'error': str(e)}), 400
+
+@app.route('/api/email/history')
+@login_required
+def api_email_history():
+    return jsonify(mailer.history(100))
+
+@app.route('/api/clients/<cid>/email', methods=['POST'])
+@login_required
+def api_email_client(cid):
+    client = next((c for c in load_json(CLIENTS_FILE) if c['id'] == cid), None)
+    if not client:
+        return jsonify({'error': 'Client not found'}), 404
+    data    = request.get_json() or {}
+    to      = (data.get('to') or client.get('email') or '').strip()
+    message = (data.get('message') or '').strip()
+    name    = (client.get('name') or '').split(' ')[0]
+    body    = message if message.lower().startswith(('hi', 'hello', 'dear')) or not name else f'Hi {name},\n\n{message}'
+    body   += f'\n\n— Ridgeline Rubbish Removal\n{BUSINESS_PHONE}'.rstrip()
+    try:
+        return jsonify(mailer.send(to, data.get('subject', ''), body if message else '', kind='client message'))
+    except MailError as e:
+        return jsonify({'error': str(e)}), 400
+
+@app.route('/api/checklist/<cid>/email-report', methods=['POST'])
+@login_required
+def api_email_checklist_report(cid):
+    cl = next((x for x in load_json(CHECKLISTS_FILE) if x['id'] == cid), None)
+    if not cl:
+        return jsonify({'error': 'Checklist not found'}), 404
+    data = request.get_json() or {}
+    to = (data.get('to') or '').strip()
+    if not to:   # default: the client who owns this site
+        owner = next((c for c in load_json(CLIENTS_FILE)
+                      if c.get('active', True) and cl.get('site_id') in (c.get('sites') or []) and c.get('email')), None)
+        to = owner['email'] if owner else ''
+    site = cl.get('site_name') or cl.get('site_id', '')
+    try:
+        date_s = datetime.strptime(cl.get('date', ''), '%Y-%m-%d').strftime('%d/%m/%Y')
+    except ValueError:
+        date_s = cl.get('date', '')
+    try:
+        pdf = _build_checklist_pdf(cl, hide_employee=True, include_photos=True).read()
+        body = (f"Hi,\n\nPlease find the cleaning report for {site} on {date_s} attached — "
+                f"{cl.get('done_tasks', 0)} of {cl.get('total_tasks', 0)} tasks completed, with photos and manager sign-off.\n\n"
+                f"You can also view every report any time in your client portal.\n\n"
+                f"— Ridgeline Rubbish Removal\n{BUSINESS_PHONE}")
+        res = mailer.send(to, f'Cleaning report — {site} — {date_s}', body,
+                          attachments=[(f"Cleaning_Report_{cl.get('date','')}.pdf", pdf, 'application/pdf')],
+                          kind='cleaning report')
+        return jsonify(res)
+    except MailError as e:
+        return jsonify({'error': str(e)}), 400
 
 # ─────────────────────────────────────────────────────────────────────────────
 if __name__ == '__main__':

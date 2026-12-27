@@ -1,0 +1,9 @@
+# Live business data lives on Render's persistent disk — never commit it
+data/
+*.tmp
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
