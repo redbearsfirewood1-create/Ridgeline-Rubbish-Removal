@@ -11,11 +11,11 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 .topbar img{height:44px;object-fit:contain;}
 .topbar-logo{display:flex;align-items:center;flex-shrink:0;line-height:0;}
 .topbar-name{font-size:16px;font-weight:900;color:#3d8b3d;flex:1;}
-.btn-back{font-size:12px;color:#666;text-decoration:none;}
+.btn-back{font-size:12px;color:#a0a0a0;text-decoration:none;}
 .btn-back:hover{color:#aaa;}
 .wrap{max-width:700px;margin:0 auto;padding:20px 16px 60px;}
 .page-title{font-size:22px;font-weight:900;margin-bottom:4px;}
-.page-sub{font-size:13px;color:#666;margin-bottom:24px;}
+.page-sub{font-size:13px;color:#a0a0a0;margin-bottom:24px;}
 
 /* Add form */
 .add-card{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:16px;padding:20px;margin-bottom:24px;}
@@ -43,7 +43,7 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 .client-actions{display:flex;gap:8px;}
 .btn-edit{background:#111;border:1px solid #333;color:#ccc;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;}
 .btn-edit:hover{border-color:#3d8b3d;color:#3d8b3d;}
-.btn-del{background:#111;border:1px solid #333;color:#666;padding:7px 14px;border-radius:8px;font-size:12px;cursor:pointer;}
+.btn-del{background:#111;border:1px solid #333;color:#a0a0a0;padding:7px 14px;border-radius:8px;font-size:12px;cursor:pointer;}
 .btn-del:hover{border-color:#b71c1c;color:#ef5350;}
 .btn-mail{background:#1f2e1f;border:1px solid #3d8b3d;color:#7bd17b;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;}
 .btn-mail:hover{background:#2a402a;color:#fff;}
@@ -55,12 +55,12 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 .modal{background:#111;border:1px solid #2a2a2a;border-radius:20px;width:100%;max-width:500px;padding:24px;}
 .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;}
 .modal-title{font-size:16px;font-weight:900;color:#3d8b3d;}
-.modal-close{background:none;border:none;color:#666;font-size:22px;cursor:pointer;}
+.modal-close{background:none;border:none;color:#a0a0a0;font-size:22px;cursor:pointer;}
 .modal-close:hover{color:#aaa;}
 .btn-save{background:#3d8b3d;border:none;color:#fff;font-size:14px;font-weight:700;padding:11px 24px;border-radius:10px;cursor:pointer;width:100%;margin-top:8px;}
 .btn-save:hover{background:#2d6b2d;}
 .info-box{background:#1a2540;border:1px solid #2a3a60;border-radius:10px;padding:12px 14px;font-size:12px;color:#90caf9;margin-bottom:20px;}
-.empty{text-align:center;padding:40px 20px;color:#444;}
+.empty{text-align:center;padding:40px 20px;color:#8a8a8a;}
 
 /* ── Ridgeline loaders ───────────────────────────────────── */
 @keyframes rl-spin    { to { transform:rotate(360deg) } }
@@ -140,7 +140,7 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 }
 .rl-loading{
   display:flex;align-items:center;justify-content:center;gap:12px;
-  color:#555;font-size:13px;padding:36px 16px;
+  color:#999999;font-size:13px;padding:36px 16px;
 }
 /* ───────────────────────────────────────────────────────── */
 
@@ -152,7 +152,7 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 {% include '_email.html' %}
 
 <div class="topbar">
-  <a href="/home" class="topbar-logo"><img src="/static/logo.png" alt="Ridgeline" onerror="this.style.display='none'"></a>
+  <a href="/home" class="topbar-logo"><img src="/static/logo-mark.png" alt="Ridgeline" onerror="this.style.display='none'"></a>
   <div class="topbar-name">Client Accounts</div>
   <a href="/home" class="btn-back">← Home</a>
 </div>
@@ -331,7 +331,7 @@ function renderClients() {
       <div class="client-info">
         <div class="client-name">${c.business_name || c.name}${inactiveBadge}</div>
         <div class="client-user">${c.name ? c.name + ' · ' : ''}@${c.username}</div>
-        ${c.email ? `<div class="client-user" style="color:#666">✉ ${c.email}${c.mobile ? ' · 📞 ' + c.mobile : ''}</div>` : (c.mobile ? `<div class="client-user" style="color:#666">📞 ${c.mobile}</div>` : '')}
+        ${c.email ? `<div class="client-user" style="color:#a0a0a0">✉ ${c.email}${c.mobile ? ' · 📞 ' + c.mobile : ''}</div>` : (c.mobile ? `<div class="client-user" style="color:#a0a0a0">📞 ${c.mobile}</div>` : '')}
         <div class="client-sites-tag">${siteLabel}</div>
       </div>
       <div class="client-actions">

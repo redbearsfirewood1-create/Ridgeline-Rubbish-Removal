@@ -1,6 +1,7 @@
 {# Installable web app settings. Goes inside <head> on every page: {% include '_pwa.html' %}
    Values come from the `pwa` context set in app.py. Pages that should show the
    "Add to Home Screen" tip set {% set pwa_hint = true %} before including. #}
+<link rel="stylesheet" href="/static/brand.css?v=1">
 <link rel="manifest" href="/manifest.webmanifest?start={{ pwa.start | urlencode }}">
 <meta name="theme-color" content="{{ pwa.theme }}">
 <meta name="mobile-web-app-capable" content="yes">

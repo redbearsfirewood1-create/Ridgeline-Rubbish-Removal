@@ -14,12 +14,12 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 .topbar img { height: 44px; object-fit: contain; }
 .topbar-logo{display:flex;align-items:center;flex-shrink:0;line-height:0;}
 .topbar-name { font-size: 16px; font-weight: 900; color: #3d8b3d; flex: 1; }
-.btn-logout { font-size: 12px; color: #666; text-decoration: none; }
+.btn-logout { font-size: 12px; color: #a0a0a0; text-decoration: none; }
 .btn-logout:hover { color: #aaa; }
 
 .hero { text-align: center; padding: 40px 20px 24px; }
 .hero-title { font-size: 24px; font-weight: 900; color: #f0f0f0; }
-.hero-sub   { font-size: 13px; color: #666; margin-top: 4px; }
+.hero-sub   { font-size: 13px; color: #a0a0a0; margin-top: 4px; }
 
 .tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;
          max-width: 600px; margin: 0 auto; padding: 0 16px 40px; }
@@ -30,13 +30,13 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 .tile:hover { border-color: #3d8b3d; background: #1f2e1f; }
 .tile-icon  { font-size: 36px; margin-bottom: 10px; }
 .tile-label { font-size: 15px; font-weight: 700; color: #f0f0f0; margin-bottom: 4px; }
-.tile-sub   { font-size: 12px; color: #666; }
+.tile-sub   { font-size: 12px; color: #a0a0a0; }
 
 .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
          max-width: 480px; margin: 0 auto 24px; padding: 0 16px; }
 .stat { background: #111; border: 1px solid #222; border-radius: 12px; padding: 14px 10px; text-align: center; }
 .stat-val { font-size: 22px; font-weight: 900; color: #3d8b3d; }
-.stat-lbl { font-size: 11px; color: #666; margin-top: 2px; }
+.stat-lbl { font-size: 11px; color: #a0a0a0; margin-top: 2px; }
 
 /* ── Cleaning KPIs ── */
 /* ── Performance tile ── */
@@ -47,16 +47,16 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 .perf-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .perf-card { background: #111; border: 1px solid #222; border-radius: 12px; padding: 12px 10px; text-align: center; flex: 1; min-width: 80px; }
 .perf-num  { font-size: 22px; font-weight: 900; color: #f0f0f0; line-height: 1; }
-.perf-lbl  { font-size: 10px; color: #555; margin-top: 4px; }
+.perf-lbl  { font-size: 11px; color: #999999; margin-top: 4px; }
 .perf-profit .perf-num { color: #4caf50; }
 .perf-emp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: 8px; }
 .emp-kpi-card { background: #111; border: 1px solid #222; border-radius: 12px; padding: 12px; }
 .emp-kpi-name { font-size: 12px; font-weight: 800; color: #f0f0f0; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .emp-kpi-time { font-size: 20px; font-weight: 900; color: #3d8b3d; }
-.emp-kpi-time-lbl { font-size: 10px; color: #555; margin-bottom: 6px; }
-.emp-kpi-total { font-size: 11px; color: #666; }
+.emp-kpi-time-lbl { font-size: 11px; color: #999999; margin-bottom: 6px; }
+.emp-kpi-total { font-size: 11px; color: #a0a0a0; }
 .day-pills { display: flex; flex-wrap: wrap; gap: 4px; }
-.day-pill { font-size: 9px; font-weight: 700; padding: 3px 7px; border-radius: 6px; background: #1e3a1e; color: #6fcf6f; }
+.day-pill { font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 6px; background: #1e3a1e; color: #6fcf6f; }
 .day-pill.top { background: #3d8b3d; color: #fff; }
 
 /* ── Live Monitor tile (embedded map) ─────────────────── */
@@ -67,7 +67,7 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 #cleanerMap { width: 100%; height: 260px; overflow: hidden; }
 .map-legend { display: flex; flex-wrap: wrap; gap: 6px; padding: 7px 14px 11px; }
 .map-legend-item { font-size: 11px; color: #888; background: #0d0d0d; border: 1px solid #222; border-radius: 8px; padding: 4px 10px; }
-.map-no-data { height: 60px; display: flex; align-items: center; justify-content: center; color: #444; font-size: 13px; }
+.map-no-data { height: 60px; display: flex; align-items: center; justify-content: center; color: #8a8a8a; font-size: 13px; }
 
 /* ── Ridgeline loaders ───────────────────────────────────── */
 @keyframes rl-spin    { to { transform:rotate(360deg) } }
@@ -147,7 +147,7 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 }
 .rl-loading{
   display:flex;align-items:center;justify-content:center;gap:12px;
-  color:#555;font-size:13px;padding:36px 16px;
+  color:#999999;font-size:13px;padding:36px 16px;
 }
 /* ───────────────────────────────────────────────────────── */
 
@@ -168,10 +168,11 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 {% set pwa_hint = true %}{% include '_pwa.html' %}
 </head>
 <body>
+{% from '_icons.html' import icon %}
 {% include '_loader.html' %}
 {% include '_followups.html' %}
 <div class="topbar">
-  <a href="/home" class="topbar-logo"><img src="/static/logo.png" alt="Ridgeline" onerror="this.style.display='none'"></a>
+  <a href="/home" class="topbar-logo"><img src="/static/logo-mark.png" alt="Ridgeline" onerror="this.style.display='none'"></a>
   <div class="topbar-name">Ridgeline Property Care</div>
   <a href="/logout" class="btn-logout">Log Out</a>
 </div>
@@ -191,67 +192,67 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 
 <div class="tiles">
   <a href="/sites" class="tile">
-    <div class="tile-icon">🏪</div>
+    <div class="tile-icon">{{ icon("store") }}</div>
     <div class="tile-label">Sites</div>
     <div class="tile-sub">Times, nights &amp; crew</div>
   </a>
   <a href="/checklists" class="tile">
-    <div class="tile-icon">🧹</div>
+    <div class="tile-icon">{{ icon("checklist") }}</div>
     <div class="tile-label">Checklists</div>
     <div class="tile-sub">Completed cleans</div>
   </a>
   <a href="/monitor" class="tile">
-    <div class="tile-icon">📡</div>
+    <div class="tile-icon">{{ icon("radar") }}</div>
     <div class="tile-label">Live Monitor</div>
     <div class="tile-sub">Who's on site now</div>
   </a>
   <a href="/roster" class="tile">
-    <div class="tile-icon">🗓️</div>
+    <div class="tile-icon">{{ icon("calendar") }}</div>
     <div class="tile-label">Roster</div>
     <div class="tile-sub">Who's where each night</div>
   </a>
   <a href="/invoices" class="tile">
-    <div class="tile-icon">🧾</div>
+    <div class="tile-icon">{{ icon("receipt") }}</div>
     <div class="tile-label">Invoices</div>
     <div class="tile-sub">Build, send &amp; track</div>
   </a>
   <a href="/clients" class="tile">
-    <div class="tile-icon">🏢</div>
+    <div class="tile-icon">{{ icon("building") }}</div>
     <div class="tile-label">Clients</div>
     <div class="tile-sub">Portal &amp; contacts</div>
   </a>
   <a href="/employees" class="tile">
-    <div class="tile-icon">👥</div>
+    <div class="tile-icon">{{ icon("users") }}</div>
     <div class="tile-label">Staff</div>
     <div class="tile-sub">Team &amp; attendance</div>
   </a>
   <a href="/dashboard" class="tile">
-    <div class="tile-icon">📊</div>
+    <div class="tile-icon">{{ icon("chart") }}</div>
     <div class="tile-label">Dashboard</div>
     <div class="tile-sub">Revenue, profit &amp; KPIs</div>
   </a>
   <a href="/expenses" class="tile">
-    <div class="tile-icon">💸</div>
+    <div class="tile-icon">{{ icon("wallet") }}</div>
     <div class="tile-label">Expenses</div>
     <div class="tile-sub">Track costs</div>
   </a>
 
   <div class="group-title">Rubbish Removal</div>
-  <a href="/quote" class="tile tile-sm"><div class="tile-icon">📋</div><div class="tile-label">New Quote</div></a>
-  <a href="/quotes" class="tile tile-sm"><div class="tile-icon">📁</div><div class="tile-label">Jobs</div></a>
-  <a href="/schedule" class="tile tile-sm"><div class="tile-icon">📅</div><div class="tile-label">Schedule</div></a>
-  <a href="/route" class="tile tile-sm"><div class="tile-icon">🗺️</div><div class="tile-label">Route</div></a>
+  <a href="/quote" class="tile tile-sm"><div class="tile-icon">{{ icon("quote") }}</div><div class="tile-label">New Quote</div></a>
+  <a href="/quotes" class="tile tile-sm"><div class="tile-icon">{{ icon("folder") }}</div><div class="tile-label">Jobs</div></a>
+  <a href="/schedule" class="tile tile-sm"><div class="tile-icon">{{ icon("calendar") }}</div><div class="tile-label">Schedule</div></a>
+  <a href="/route" class="tile tile-sm"><div class="tile-icon">{{ icon("route") }}</div><div class="tile-label">Route</div></a>
 
   <div class="tile tile-map" style="border-color:#1a2e1a;">
     <a href="/monitor" class="tile-map-hdr">
       <span style="font-size:22px;">📡</span>
       <div>
         <div style="font-size:15px;font-weight:700;color:#3d8b3d;">Live Monitor</div>
-        <div style="font-size:12px;color:#666;">Tap to open full screen</div>
+        <div style="font-size:12px;color:#a0a0a0;">Tap to open full screen</div>
       </div>
       <div style="margin-left:auto;display:flex;align-items:center;gap:6px;">
         <span class="map-live-dot"></span>
-        <span id="mapLastUpdated" style="font-size:10px;color:#444;"></span>
+        <span id="mapLastUpdated" style="font-size:11px;color:#8a8a8a;"></span>
       </div>
     </a>
     <div id="cleanerMap"></div>
@@ -341,7 +342,7 @@ function _buildModal() {
       <button id="photoModalNext" onclick="photoNav(1)"
               style="position:absolute;right:0;background:rgba(0,0,0,.6);border:none;color:#fff;font-size:22px;padding:8px 14px;border-radius:8px;cursor:pointer;z-index:1;">›</button>
     </div>
-    <div id="photoModalCounter" style="color:#555;font-size:12px;"></div>
+    <div id="photoModalCounter" style="color:#999999;font-size:12px;"></div>
     <div id="photoModalThumb" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:560px;"></div>
   `;
   el.addEventListener('click', e => { if (e.target === el) el.style.display='none'; });
@@ -450,10 +451,10 @@ function refreshMap() {
       const popupHtml = `
         <div style="min-width:180px;">
           <b style="color:#3d8b3d;font-size:14px;">✅ ${site.site_name}</b><br>
-          <span style="font-size:12px;color:#555;">👷 ${site.employee_name}</span><br>
-          <span style="font-size:12px;color:#555;">🕐 Arrived: <b>${arrTime}</b></span><br>
-          <span style="font-size:12px;color:#555;">🏁 Finished: <b>${finTime}</b></span><br>
-          <span style="font-size:12px;color:#555;">📋 ${site.done_tasks}/${site.total_tasks} tasks (${pct}%)</span>
+          <span style="font-size:12px;color:#999999;">👷 ${site.employee_name}</span><br>
+          <span style="font-size:12px;color:#999999;">🕐 Arrived: <b>${arrTime}</b></span><br>
+          <span style="font-size:12px;color:#999999;">🏁 Finished: <b>${finTime}</b></span><br>
+          <span style="font-size:12px;color:#999999;">📋 ${site.done_tasks}/${site.total_tasks} tasks (${pct}%)</span>
           ${photoBtn}
         </div>`;
 
@@ -483,8 +484,8 @@ function refreshMap() {
         <div style="min-width:160px;">
           <b style="color:${color}">${loc.employee_name}</b>
           <span style="display:inline-block;margin-left:6px;background:#1a3a1a;color:#6fcf6f;
-                       font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;">ACTIVE</span><br>
-          <span style="font-size:12px;color:#555;">Last ping ${timeStr}${siteStr}</span>
+                       font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;">ACTIVE</span><br>
+          <span style="font-size:12px;color:#999999;">Last ping ${timeStr}${siteStr}</span>
         </div>`;
 
       if (_mapMarkers[loc.employee_id]) {

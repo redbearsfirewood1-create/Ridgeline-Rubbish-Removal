@@ -26,11 +26,11 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
   padding:8px 14px; border-radius:99px; cursor:pointer; }
 .period-btn:hover { color:#fff; border-color:#3d8b3d; }
 .period-btn.active { background:#3d8b3d; border-color:#3d8b3d; color:#fff; }
-.period-label { margin-left:auto; font-size:12px; color:#666; }
+.period-label { margin-left:auto; font-size:12px; color:#a0a0a0; }
 .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .kpi { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 12px; padding: 16px 14px; }
 .kpi-val { font-size: 28px; font-weight: 900; color: #3d8b3d; line-height: 1; }
-.kpi-lbl { font-size: 12px; color: #666; margin-top: 4px; }
+.kpi-lbl { font-size: 12px; color: #a0a0a0; margin-top: 4px; }
 
 /* Month summary */
 .month-card { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 14px; padding: 20px; }
@@ -45,7 +45,7 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 .perf-card { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 12px;
              padding: 14px 10px; text-align: center; flex: 1; min-width: 80px; }
 .perf-num  { font-size: 22px; font-weight: 900; color: #f0f0f0; line-height: 1; }
-.perf-lbl  { font-size: 10px; color: #555; margin-top: 4px; }
+.perf-lbl  { font-size: 11px; color: #999999; margin-top: 4px; }
 .perf-profit .perf-num { color: #4caf50; }
 
 /* Employee KPIs */
@@ -53,10 +53,10 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 .emp-card { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 12px; padding: 12px; }
 .emp-name { font-size: 12px; font-weight: 800; color: #f0f0f0; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .emp-time { font-size: 20px; font-weight: 900; color: #3d8b3d; }
-.emp-time-lbl { font-size: 10px; color: #555; margin-bottom: 6px; }
-.emp-total { font-size: 11px; color: #666; }
+.emp-time-lbl { font-size: 11px; color: #999999; margin-bottom: 6px; }
+.emp-total { font-size: 11px; color: #a0a0a0; }
 .day-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.day-pill { font-size: 9px; font-weight: 700; padding: 3px 7px; border-radius: 6px; background: #1e3a1e; color: #6fcf6f; }
+.day-pill { font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 6px; background: #1e3a1e; color: #6fcf6f; }
 .day-pill.top { background: #3d8b3d; color: #fff; }
 
 /* Revenue breakdown */
@@ -74,9 +74,9 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
              border-bottom: 1px solid #222; }
 .quote-row:last-child { border-bottom: none; }
 .qr-name  { flex: 1; font-size: 14px; }
-.qr-date  { font-size: 12px; color: #666; }
+.qr-date  { font-size: 12px; color: #a0a0a0; }
 .qr-total { font-size: 14px; font-weight: 700; color: #3d8b3d; }
-.qr-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 100px; }
+.qr-badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 100px; }
 .s-pending  { background: #2e2000; color: #ffab40; }
 .s-accepted { background: #1f2e1f; color: #5dbf5d; }
 .s-done     { background: #1a1a2e; color: #7c9fff; }
@@ -86,7 +86,7 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 .rl-ring-sm { width:22px;height:22px;border:2px solid #1e1e1e;border-top-color:#3d8b3d;
   border-radius:50%;animation:rl-spin .75s linear infinite;flex-shrink:0; }
 .rl-loading { display:flex;align-items:center;justify-content:center;gap:12px;
-  color:#555;font-size:13px;padding:36px 16px; }
+  color:#999999;font-size:13px;padding:36px 16px; }
 </style>
 {% include '_pwa.html' %}
 </head>
@@ -95,7 +95,7 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 {% include '_followups.html' %}
 
 <div class="topbar">
-  <a href="/home" class="topbar-logo"><img src="/static/logo.png" alt="Ridgeline" onerror="this.style.display='none'"></a>
+  <a href="/home" class="topbar-logo"><img src="/static/logo-mark.png" alt="Ridgeline" onerror="this.style.display='none'"></a>
   <div class="topbar-title">Dashboard</div>
   <a href="/home" class="btn-back">← Home</a>
 </div>
@@ -138,8 +138,8 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
   <div class="section-title">🧹 Cleaning Performance</div>
   <div class="perf-row">
     <div class="perf-card"><div class="perf-num" id="kTotal">—</div><div class="perf-lbl">Cleaned This Week</div></div>
-    <div class="perf-card"><div class="perf-num" id="kKitchen">—</div><div class="perf-lbl" id="kKitchenU" style="display:none;font-size:9px;color:#3d8b3d;">avg mins</div><div class="perf-lbl">With Kitchen · all time</div></div>
-    <div class="perf-card"><div class="perf-num" id="kNoKitchen">—</div><div class="perf-lbl" id="kNoKitchenU" style="display:none;font-size:9px;color:#3d8b3d;">avg mins</div><div class="perf-lbl">No Kitchen · all time</div></div>
+    <div class="perf-card"><div class="perf-num" id="kKitchen">—</div><div class="perf-lbl" id="kKitchenU" style="display:none;font-size:11px;color:#3d8b3d;">avg mins</div><div class="perf-lbl">With Kitchen · all time</div></div>
+    <div class="perf-card"><div class="perf-num" id="kNoKitchen">—</div><div class="perf-lbl" id="kNoKitchenU" style="display:none;font-size:11px;color:#3d8b3d;">avg mins</div><div class="perf-lbl">No Kitchen · all time</div></div>
   </div>
 
   <!-- ── Employee Performance ────────────────────────── -->
@@ -250,7 +250,7 @@ async function load() {
   // ── Employee Performance ─────────────────────────────────────────────────
   const grid = document.getElementById('empGrid');
   if (!kpis.employees || !kpis.employees.length) {
-    grid.innerHTML = '<div style="color:#444;font-size:13px;padding:8px;grid-column:1/-1;">No data yet — times appear after employees submit checklists with GPS.</div>';
+    grid.innerHTML = '<div style="color:#8a8a8a;font-size:13px;padding:8px;grid-column:1/-1;">No data yet — times appear after employees submit checklists with GPS.</div>';
   } else {
     grid.innerHTML = kpis.employees.map(emp => {
       const topSet = new Set(emp.top_days || []);
@@ -262,7 +262,7 @@ async function load() {
         <div class="emp-time">${fmtMins(emp.avg_mins)}</div>
         <div class="emp-time-lbl">avg completion time</div>
         <div class="emp-total">${emp.total} checklist${emp.total!==1?'s':''} submitted</div>
-        <div class="day-pills">${pills || '<span style="color:#444;font-size:11px;">No day data</span>'}</div>
+        <div class="day-pills">${pills || '<span style="color:#8a8a8a;font-size:11px;">No day data</span>'}</div>
       </div>`;
     }).join('');
   }
@@ -276,13 +276,13 @@ async function load() {
         const sTxt = (q.status||'pending').charAt(0).toUpperCase()+(q.status||'pending').slice(1);
         const date = q.created_at ? new Date(q.created_at).toLocaleDateString('en-AU',{day:'2-digit',month:'short'}) : '';
         return `<div class="quote-row">
-          <div class="qr-name">${q.customer_name||'—'}<br><span style="font-size:11px;color:#666">${q.quote_number}</span></div>
+          <div class="qr-name">${q.customer_name||'—'}<br><span style="font-size:11px;color:#a0a0a0">${q.quote_number}</span></div>
           <div class="qr-date">${date}</div>
           <div class="qr-total">$${(q.total||0).toFixed(0)}</div>
           <div class="qr-badge ${sCls}">${sTxt}</div>
         </div>`;
       }).join('')
-    : '<p style="color:#666;font-size:13px;text-align:center;padding:20px">No quotes yet</p>';
+    : '<p style="color:#a0a0a0;font-size:13px;text-align:center;padding:20px">No quotes yet</p>';
 }
 
 load().catch(err => {

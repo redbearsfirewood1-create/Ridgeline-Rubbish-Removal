@@ -33,7 +33,7 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 .s-accepted { background: #1f2e1f; color: #5dbf5d; }
 .s-done     { background: #1a1a2e; color: #7c9fff; }
 
-.q-meta { font-size: 12px; color: #666; margin-bottom: 4px; }
+.q-meta { font-size: 12px; color: #a0a0a0; margin-bottom: 4px; }
 .q-addr { font-size: 12px; color: #888; margin-bottom: 8px; }
 .q-total { font-size: 16px; font-weight: 900; color: #3d8b3d; }
 .q-actions { display: flex; gap: 8px; margin-top: 10px; }
@@ -43,7 +43,7 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
               border-radius: 8px; font-size: 12px; cursor: pointer; }
 .btn-status:hover { border-color: #3d8b3d; color: #f0f0f0; }
 
-.empty { text-align: center; padding: 60px 20px; color: #666; }
+.empty { text-align: center; padding: 60px 20px; color: #a0a0a0; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
          background: #3d8b3d; color: #fff; padding: 10px 20px; border-radius: 8px;
          font-size: 13px; z-index: 999; opacity: 0; transition: opacity .3s;
@@ -128,7 +128,7 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 }
 .rl-loading{
   display:flex;align-items:center;justify-content:center;gap:12px;
-  color:#555;font-size:13px;padding:36px 16px;
+  color:#999999;font-size:13px;padding:36px 16px;
 }
 /* ───────────────────────────────────────────────────────── */
 
@@ -139,7 +139,7 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 {% include '_loader.html' %}
 
 <div class="topbar">
-  <a href="/home" class="topbar-logo"><img src="/static/logo.png" alt="Ridgeline" onerror="this.style.display='none'"></a>
+  <a href="/home" class="topbar-logo"><img src="/static/logo-mark.png" alt="Ridgeline" onerror="this.style.display='none'"></a>
   <div class="topbar-title">Jobs</div>
   <a href="/quote" class="btn-new">+ New</a>
   <a href="/home" class="btn-back" style="margin-left:8px">← Home</a>
