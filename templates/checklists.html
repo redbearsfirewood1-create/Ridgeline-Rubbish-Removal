@@ -114,6 +114,7 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 .rl-ring-sm{width:22px;height:22px;border:2px solid #1e1e1e;border-top-color:#3d8b3d;border-radius:50%;animation:rl-spin .75s linear infinite;flex-shrink:0;}
 .rl-loading{display:flex;align-items:center;justify-content:center;gap:12px;color:#555;font-size:13px;padding:36px 16px;}
 /* ───────────────────────────────────────────────────────── */
+.cl-short{margin:6px 0 2px;font-size:12px;font-weight:700;color:#ffb74d;background:#2a1f0a;border:1px solid #4a3510;border-radius:8px;padding:6px 9px;}
 </style>
 {% include '_pwa.html' %}
 </head>
@@ -301,8 +302,9 @@ function renderList() {
       </div>
       <div class="cl-card-mid">
         ${empLine}
-        <div class="cl-pct">${cl.done_tasks}/${cl.total_tasks} tasks</div>
+        <div class="cl-pct">${cl.done_tasks}/${cl.total_tasks} tasks${(!IS_CLIENT && cl.duration_mins != null) ? ` · ${cl.duration_mins} min` : ''}</div>
       </div>
+      ${(!IS_CLIENT && cl.short_clean) ? `<div class="cl-short">⚠ Short clean: ${cl.duration_mins} min from arrival to submit. Worth a look at the photos.</div>` : ''}
       <div class="cl-progress"><div class="cl-progress-fill" style="width:${pct}%"></div></div>
       <div class="cl-actions">
         <button class="btn-view" onclick="viewDetail('${cl.id}')">🔍 View Details</button>

@@ -1020,6 +1020,14 @@ async function submitChecklist() {
     return;
   }
 
+  // Very quick cleans get a second look before they're sent
+  if (currentArrivalId) {
+    try {
+      const t = await fetch(`/api/checklist/timing?arrival_id=${encodeURIComponent(currentArrivalId)}`).then(r => r.json());
+      if (t.short && !confirm(`This clean has taken ${t.minutes} minute${t.minutes === 1 ? '' : 's'} since you arrived.\n\nCleans under ${t.threshold} minutes are flagged for the office to review. Submit now?`)) return;
+    } catch (e) { /* offline or slow — never block the submit */ }
+  }
+
   document.getElementById('btnSubmit').disabled = true;
   document.getElementById('btnSubmit').textContent = 'Submitting…';
 

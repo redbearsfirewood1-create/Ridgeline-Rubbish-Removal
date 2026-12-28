@@ -151,6 +151,19 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 }
 /* ───────────────────────────────────────────────────────── */
 
+.today{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:760px;margin:0 auto 22px;padding:0 16px;}
+.today-card{background:#151515;border:1px solid #232323;border-radius:14px;padding:14px;text-decoration:none;color:inherit;text-align:center;transition:border-color .15s;}
+.today-card:hover{border-color:#3d8b3d;}
+.today-val{font-size:26px;font-weight:800;color:#4caf50;}
+.today-lbl{font-size:12px;font-weight:700;color:#cfcfcf;margin-top:4px;}
+.today-sub{font-size:12px;color:#9a9a9a;margin-top:3px;min-height:15px;}
+.today-card.alert{border-color:#5c2020;}.today-card.alert .today-val{color:#ff7a70;}
+.today-card.warn{border-color:#4a3510;}.today-card.warn .today-sub{color:#ffb74d;}
+.group-title{grid-column:1/-1;font-size:12px;font-weight:800;color:#9a9a9a;text-transform:uppercase;letter-spacing:.6px;margin:14px 0 -2px;}
+.tile.tile-sm{padding:12px 8px;}
+.tile.tile-sm .tile-icon{font-size:20px;}
+.tile.tile-sm .tile-label{font-size:13px;}
+@media(max-width:600px){.today{grid-template-columns:repeat(2,1fr);}}
 </style>
 {% set pwa_hint = true %}{% include '_pwa.html' %}
 </head>
@@ -164,102 +177,70 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 </div>
 
 <div class="hero">
-  <div class="hero-title">Good day 👋</div>
-  <div class="hero-sub">What do you want to work on?</div>
+  <div class="hero-title" id="greet">Good day</div>
+  <div class="hero-sub" id="greetSub"></div>
 </div>
 
-<div class="stats" id="statsRow">
-  <div class="stat"><div class="stat-val" id="sQuotes">—</div><div class="stat-lbl">Total Quotes</div></div>
-  <div class="stat"><div class="stat-val" id="sPending">—</div><div class="stat-lbl">Pending</div></div>
-  <div class="stat"><div class="stat-val" id="sRevenue">—</div><div class="stat-lbl">This Month</div></div>
+<!-- Today: what needs attention right now (each card opens the page behind it) -->
+<div class="today" id="today">
+  <a href="/monitor" class="today-card"><div class="today-val" id="tStores">—</div><div class="today-lbl">Stores on now</div><div class="today-sub" id="tStoresSub"></div></a>
+  <a href="/monitor" class="today-card" id="tCheckCard"><div class="today-val" id="tChecked">—</div><div class="today-lbl">Checked in</div><div class="today-sub" id="tCheckedSub"></div></a>
+  <a href="/checklists" class="today-card" id="tDoneCard"><div class="today-val" id="tDone">—</div><div class="today-lbl">Cleans done</div><div class="today-sub" id="tDoneSub"></div></a>
+  <a href="/invoices?filter=overdue" class="today-card" id="tOverCard"><div class="today-val" id="tOver">—</div><div class="today-lbl">Overdue invoices</div><div class="today-sub" id="tOverSub"></div></a>
 </div>
-
 
 <div class="tiles">
-  <a href="/quote" class="tile">
-    <div class="tile-icon">📋</div>
-    <div class="tile-label">Quote</div>
-    <div class="tile-sub">New removal quote</div>
+  <a href="/sites" class="tile">
+    <div class="tile-icon">🏪</div>
+    <div class="tile-label">Sites</div>
+    <div class="tile-sub">Times, nights &amp; crew</div>
   </a>
-  <a href="/quotes" class="tile">
-    <div class="tile-icon">📁</div>
-    <div class="tile-label">Jobs</div>
-    <div class="tile-sub">All quotes & jobs</div>
+  <a href="/checklists" class="tile">
+    <div class="tile-icon">🧹</div>
+    <div class="tile-label">Checklists</div>
+    <div class="tile-sub">Completed cleans</div>
   </a>
-  <a href="/schedule" class="tile">
-    <div class="tile-icon">📅</div>
-    <div class="tile-label">Schedule</div>
-    <div class="tile-sub">Calendar & trucks</div>
+  <a href="/monitor" class="tile">
+    <div class="tile-icon">📡</div>
+    <div class="tile-label">Live Monitor</div>
+    <div class="tile-sub">Who's on site now</div>
   </a>
-  <a href="/route" class="tile">
-    <div class="tile-icon">🗺️</div>
-    <div class="tile-label">Route</div>
-    <div class="tile-sub">Day route planner</div>
+  <a href="/roster" class="tile">
+    <div class="tile-icon">🗓️</div>
+    <div class="tile-label">Roster</div>
+    <div class="tile-sub">Who's where each night</div>
+  </a>
+  <a href="/invoices" class="tile">
+    <div class="tile-icon">🧾</div>
+    <div class="tile-label">Invoices</div>
+    <div class="tile-sub">Build, send &amp; track</div>
+  </a>
+  <a href="/clients" class="tile">
+    <div class="tile-icon">🏢</div>
+    <div class="tile-label">Clients</div>
+    <div class="tile-sub">Portal &amp; contacts</div>
+  </a>
+  <a href="/employees" class="tile">
+    <div class="tile-icon">👥</div>
+    <div class="tile-label">Staff</div>
+    <div class="tile-sub">Team &amp; attendance</div>
   </a>
   <a href="/dashboard" class="tile">
     <div class="tile-icon">📊</div>
     <div class="tile-label">Dashboard</div>
-    <div class="tile-sub">Revenue & KPIs</div>
+    <div class="tile-sub">Revenue, profit &amp; KPIs</div>
   </a>
   <a href="/expenses" class="tile">
     <div class="tile-icon">💸</div>
     <div class="tile-label">Expenses</div>
     <div class="tile-sub">Track costs</div>
   </a>
-  <a href="/checklists" class="tile">
-    <div class="tile-icon">🧹</div>
-    <div class="tile-label">Checklists</div>
-    <div class="tile-sub">Cleaning submissions</div>
-  </a>
-  <a href="/employees" class="tile">
-    <div class="tile-icon">👥</div>
-    <div class="tile-label">Employees</div>
-    <div class="tile-sub">Team & site config</div>
-  </a>
-  <a href="/clients" class="tile">
-    <div class="tile-icon">🏢</div>
-    <div class="tile-label">Clients</div>
-    <div class="tile-sub">Portal access</div>
-  </a>
-  <a href="/invoices" class="tile">
-    <div class="tile-icon">🧾</div>
-    <div class="tile-label">Invoices</div>
-    <div class="tile-sub">Build &amp; send invoices</div>
-  </a>
-  <!-- ── Performance tile ── -->
-  <div class="tile tile-perf" style="grid-column:1/-1;cursor:default;">
-    <div class="tile-perf-hdr">
-      <span style="font-size:20px;">📊</span>
-      <div>
-        <div style="font-size:15px;font-weight:800;color:#f0f0f0;">Performance</div>
-        <div style="font-size:11px;color:#555;">Cleaning · Staff · Revenue</div>
-      </div>
-      <a href="/dashboard" style="margin-left:auto;font-size:12px;color:#3d8b3d;font-weight:700;text-decoration:none;">Full dashboard →</a>
-    </div>
-    <div class="tile-perf-body">
-      <!-- Cleaning row -->
-      <div class="perf-section-label">🧹 Cleaning This Week</div>
-      <div class="perf-row" id="perfCleanRow">
-        <div class="perf-card"><div class="perf-num" id="kTotal">—</div><div class="perf-lbl">Sites Cleaned</div></div>
-        <div class="perf-card"><div class="perf-num" id="kKitchen">—</div><div class="perf-lbl" id="kKitchenU" style="display:none">avg mins · </div><div class="perf-lbl">With Kitchen</div></div>
-        <div class="perf-card"><div class="perf-num" id="kNoKitchen">—</div><div class="perf-lbl" id="kNoKitchenU" style="display:none">avg mins · </div><div class="perf-lbl">No Kitchen</div></div>
-      </div>
-      <!-- Revenue row -->
-      <div class="perf-section-label" style="margin-top:14px;">💰 Revenue This Week</div>
-      <div class="perf-row">
-        <div class="perf-card"><div class="perf-num" id="revEarned">—</div><div class="perf-lbl">Earned</div></div>
-        <div class="perf-card"><div class="perf-num" id="revLabor">—</div><div class="perf-lbl">Labor Cost</div></div>
-        <div class="perf-card perf-profit"><div class="perf-num" id="revProfit">—</div><div class="perf-lbl">Profit</div></div>
-        <div class="perf-card"><div class="perf-num" id="revContracted">—</div><div class="perf-lbl">Contracted/mo</div></div>
-        <div class="perf-card"><div class="perf-num" id="revProfitContracted">—</div><div class="perf-lbl">Expected Profit/mo</div></div>
-      </div>
-      <!-- Employee row -->
-      <div class="perf-section-label" style="margin-top:14px;">👷 Employee Performance</div>
-      <div class="perf-emp-grid" id="empKpiGrid">
-        <div style="color:#444;font-size:12px;padding:6px;">Loading…</div>
-      </div>
-    </div>
-  </div>
+
+  <div class="group-title">Rubbish Removal</div>
+  <a href="/quote" class="tile tile-sm"><div class="tile-icon">📋</div><div class="tile-label">New Quote</div></a>
+  <a href="/quotes" class="tile tile-sm"><div class="tile-icon">📁</div><div class="tile-label">Jobs</div></a>
+  <a href="/schedule" class="tile tile-sm"><div class="tile-icon">📅</div><div class="tile-label">Schedule</div></a>
+  <a href="/route" class="tile tile-sm"><div class="tile-icon">🗺️</div><div class="tile-label">Route</div></a>
 
   <div class="tile tile-map" style="border-color:#1a2e1a;">
     <a href="/monitor" class="tile-map-hdr">
@@ -291,66 +272,33 @@ function fmtAUD(n) {
 }
 const DAY_SHORT = {Monday:'Mon',Tuesday:'Tue',Wednesday:'Wed',Thursday:'Thu',Friday:'Fri',Saturday:'Sat',Sunday:'Sun'};
 
-// ── Parallel load: stats + KPIs + revenue in one round-trip wait ─────────────
-Promise.all([
-  fetch('/api/stats').then(r => { if(!r.ok) throw new Error('stats '+r.status); return r.json(); }),
-  fetch('/api/cleaning-kpis').then(r => { if(!r.ok) throw new Error('kpis '+r.status); return r.json(); }),
-  fetch('/api/revenue-summary').then(r => { if(!r.ok) throw new Error('rev '+r.status); return r.json(); }),
-]).then(([s, d, rev]) => {
-  // Stats tile
-  document.getElementById('sQuotes').textContent  = s.total_quotes ?? '0';
-  document.getElementById('sPending').textContent = s.pending_quotes ?? '0';
-  document.getElementById('sRevenue').textContent = '$' + ((s.month_revenue||0)/1).toLocaleString('en-AU',{maximumFractionDigits:0});
-
-  // Cleaning KPIs
-  document.getElementById('kTotal').textContent = d.week_sites_cleaned ?? 0;
-  const kEl = document.getElementById('kKitchen');
-  kEl.textContent = fmtMins(d.avg_mins_kitchen);
-  if (d.avg_mins_kitchen != null) document.getElementById('kKitchenU').style.display='';
-  const nkEl = document.getElementById('kNoKitchen');
-  nkEl.textContent = fmtMins(d.avg_mins_no_kitchen);
-  if (d.avg_mins_no_kitchen != null) document.getElementById('kNoKitchenU').style.display='';
-  const grid = document.getElementById('empKpiGrid');
-  if (!d.employees || !d.employees.length) {
-    grid.innerHTML = '<div style="color:#444;font-size:13px;padding:8px;grid-column:1/-1;">No data yet — times appear after employees submit checklists with GPS.</div>';
-  } else {
-    grid.innerHTML = d.employees.map(emp => {
-      const allDays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
-      const topSet  = new Set(emp.top_days || []);
-      const dayPills = allDays
-        .filter(dy => (emp.day_breakdown||{})[dy] > 0)
-        .map(dy => {
-          const isTop = topSet.has(dy);
-          return `<span class="day-pill${isTop?' top':''}">${DAY_SHORT[dy]}</span>`;
-        }).join('');
-      return `
-      <div class="emp-kpi-card">
-        <div class="emp-kpi-name">👷 ${emp.name}</div>
-        <div class="emp-kpi-time">${fmtMins(emp.avg_mins)}</div>
-        <div class="emp-kpi-time-lbl">avg completion time</div>
-        <div class="emp-kpi-total">${emp.total} checklist${emp.total!==1?'s':''} submitted</div>
-        <div class="day-pills">${dayPills || '<span style="color:#444;font-size:11px;">No day data</span>'}</div>
-      </div>`;
-    }).join('');
+// ── Today strip ──────────────────────────────────────────────────────────────
+(function greet() {
+  const h = new Date().getHours();
+  document.getElementById('greet').textContent = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  document.getElementById('greetSub').textContent =
+    new Date().toLocaleDateString('en-AU', {weekday: 'long', day: 'numeric', month: 'long'});
+})();
+async function loadToday() {
+  try {
+    const t = await fetch('/api/today-summary').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    document.getElementById('tStores').textContent = t.stores_now;
+    document.getElementById('tStoresSub').textContent = t.stores_now ? `${t.stores_started} started` : 'None scheduled';
+    document.getElementById('tChecked').textContent = `${t.checked_in}/${t.stores_started}`;
+    document.getElementById('tCheckedSub').textContent = t.not_checked_in ? `${t.not_checked_in} not checked in` : 'All good';
+    document.getElementById('tCheckCard').classList.toggle('alert', t.not_checked_in > 0);
+    document.getElementById('tDone').textContent = `${t.cleans_done}/${t.stores_now}`;
+    document.getElementById('tDoneSub').textContent = t.short_cleans_week ? `⚠ ${t.short_cleans_week} short clean${t.short_cleans_week > 1 ? 's' : ''} this week` : 'No short cleans';
+    document.getElementById('tDoneCard').classList.toggle('warn', t.short_cleans_week > 0);
+    document.getElementById('tOver').textContent = fmtAUD(t.overdue_amount);
+    document.getElementById('tOverSub').textContent = t.overdue_count ? `${t.overdue_count} past due` : `${fmtAUD(t.outstanding_amount)} outstanding`;
+    document.getElementById('tOverCard').classList.toggle('alert', t.overdue_count > 0);
+  } catch (e) {
+    console.error('Today summary failed', e);
   }
-
-  // Revenue summary
-  document.getElementById('revEarned').textContent = fmtAUD(rev.week_actual_revenue);
-  document.getElementById('revLabor').textContent  = fmtAUD(rev.week_actual_labor);
-  const profit = rev.week_actual_profit;
-  const profitEl = document.getElementById('revProfit');
-  profitEl.textContent  = fmtAUD(profit);
-  profitEl.style.color  = (profit >= 0) ? '#4caf50' : '#ef5350';
-  document.getElementById('revContracted').textContent       = fmtAUD(rev.month_contracted);
-  document.getElementById('revProfitContracted').textContent = fmtAUD(rev.weekly_profit_contracted * 52 / 12);
-}).catch(err => {
-  console.error('Home dashboard fetch failed:', err);
-  ['kTotal','kKitchen','kNoKitchen','revEarned','revLabor','revProfit','revContracted','revProfitContracted'].forEach(id => {
-    const el = document.getElementById(id); if(el) el.textContent='ERR';
-  });
-  const grid = document.getElementById('empKpiGrid');
-  if (grid) grid.innerHTML = '<div style="color:#ef5350;font-size:12px;padding:8px;grid-column:1/-1;">Could not load data — check console</div>';
-});
+}
+loadToday();
+setInterval(loadToday, 60 * 1000);
 
 // ── Live cleaner map ─────────────────────────────────────────────────────────
 function fmtTimeAU(isoStr) {

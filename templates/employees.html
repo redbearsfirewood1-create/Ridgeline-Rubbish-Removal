@@ -215,6 +215,11 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 }
 /* ───────────────────────────────────────────────────────── */
 
+.site-edit-btn{margin-left:auto;background:#1f3a1f;border:1px solid #2d5c2d;color:#9fd89f;font-size:13px;font-weight:700;padding:7px 16px;border-radius:8px;cursor:pointer;}
+.site-summary{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px;}
+.sum-chip{font-size:12px;color:#cfcfcf;background:#141414;border:1px solid #2a2a2a;border-radius:7px;padding:4px 9px;}
+.sum-chip.warn{color:#ffb74d;border-color:#4a3510;background:#2a1f0a;}
+.site-body{margin-top:14px;padding-top:14px;border-top:1px solid #262626;}
 </style>
 {% include '_pwa.html' %}
 </head>
@@ -223,14 +228,14 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 
 <div class="topbar">
   <a href="/home" class="topbar-logo"><img src="/static/logo.png" alt="Ridgeline" onerror="this.style.display='none'"></a>
-  <div class="topbar-name">Employees & Sites</div>
-  <a href="/checklists" class="btn-back">← Checklists</a>
+  <div class="topbar-name">{{ page_title|default('Staff') }}</div>
+  <a href="/home" class="btn-back">← Home</a>
 </div>
 
 <div class="wrap">
-  <div class="tabs">
-    <button class="tab active" onclick="showTab('employees')">👥 Users</button>
-    <button class="tab" onclick="showTab('sites')">🏪 Sites</button>
+  <div class="tabs" {% if initial_tab == 'sites' %}style="display:none"{% endif %}>
+    <button class="tab active" onclick="showTab('employees')">👥 Staff</button>
+    <a class="tab" href="/sites" style="text-decoration:none;text-align:center;">🏪 Sites →</a>
     <button class="tab" onclick="showTab('attendance')">📅 Attendance</button>
   </div>
 
@@ -342,8 +347,13 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 
   <!-- Sites tab -->
   <div id="tabSites" style="display:none">
-    <div class="section-title">Sites</div>
-    <div class="section-sub">Add McDonald's sites, set active days and assign employees</div>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;">
+      <div>
+        <div class="section-title">Sites</div>
+        <div class="section-sub">Times, nights, pricing and crew for every store. Tap Edit to change one.</div>
+      </div>
+      <button class="btn-save-site" style="margin:0 0 14px;white-space:nowrap;" onclick="toggleAddSite()">+ Add Site</button>
+    </div>
 
     <!-- Employee login URL -->
     <div style="background:#1a2540;border:1px solid #2a3a60;border-radius:12px;padding:14px 16px;margin-bottom:20px;">
@@ -352,8 +362,10 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
       <div style="font-size:14px;font-weight:700;color:#fff;margin-top:6px;word-break:break-all;" id="staffLoginUrl"></div>
     </div>
 
+    <div id="siteList" style="margin-bottom:20px"><div class="rl-loading"><div class="rl-ring-sm"></div>Loading…</div></div>
+
     <!-- Add new site -->
-    <div style="background:#1a1a1a;border:1px solid #2a2a2a;border-radius:14px;padding:16px;margin-bottom:20px;">
+    <div id="addSiteBox" style="display:none;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:14px;padding:16px;margin-bottom:20px;">
       <div style="font-size:13px;font-weight:700;color:#3d8b3d;margin-bottom:14px;text-transform:uppercase;letter-spacing:.5px;">➕ Add New Site</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
         <div>
@@ -478,7 +490,6 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
       <button onclick="addSite()" style="background:#3d8b3d;border:none;color:#fff;font-size:14px;font-weight:700;padding:11px 24px;border-radius:10px;cursor:pointer;">Add Site</button>
     </div>
 
-    <div id="siteList"><div class="rl-loading"><div class="rl-ring-sm"></div>Loading…</div></div>
   </div>
 
   <!-- Attendance tab -->
@@ -584,7 +595,7 @@ function showTab(tab) {
   document.getElementById('tabAttendance').style.display  = tab==='attendance' ? 'block' : 'none';
   document.querySelectorAll('.tab').forEach((t,i) =>
     t.classList.toggle('active',
-      (tab==='employees'&&i===0)||(tab==='sites'&&i===1)||(tab==='attendance'&&i===2)));
+      (tab==='employees'&&i===0)||(tab==='attendance'&&i===2)));
   if (tab==='sites')      loadSites();
   if (tab==='attendance') loadAttendance();
 }
@@ -1108,14 +1119,15 @@ function renderSites() {
         <div class="site-icon">${site.logo_url ? `<img src="${site.logo_url}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;">` : (site.site_type==='office'?'🏢':site.site_type==='construction'?'🏗️':site.site_type==='residential'?'🏠':'🍔')}</div>
         <div class="site-info">
           <strong>${site.name}</strong>
-          <span style="display:flex;align-items:center;gap:6px;">
-            ${site.id}
+          <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span style="font-size:10px;padding:2px 7px;border-radius:6px;font-weight:700;background:${site.site_type==='office'?'#1a2e44':site.site_type==='construction'?'#2e1e0f':site.site_type==='residential'?'#1e2a3a':'#1e2e1a'};color:${site.site_type==='office'?'#64b5f6':site.site_type==='construction'?'#ffb74d':site.site_type==='residential'?'#80cbc4':'#81c784'};">${site.site_type==='office'?'Office':site.site_type==='construction'?'Construction':site.site_type==='residential'?'Residential':'Restaurant'}</span>
             ${site.is_adhoc ? `<span style="font-size:10px;padding:2px 7px;border-radius:6px;font-weight:700;background:#2a1f0a;color:#ffb74d;">⚡ ADHOC ${site.adhoc_date||''}</span>` : ''}
           </span>
         </div>
-        ${!site.is_builtin ? `<button onclick="deleteSite('${site.id}')" style="margin-left:auto;background:#6b1515;border:none;color:#ff6b6b;font-size:12px;font-weight:700;padding:6px 12px;border-radius:8px;cursor:pointer;">🗑 Delete</button>` : ''}
+        <button class="site-edit-btn" id="site-edit-btn-${site.id}" onclick="toggleSiteEdit('${site.id}')">Edit</button>
       </div>
+      <div class="site-summary">${siteSummaryHtml(site)}</div>
+      <div class="site-body" id="site-body-${site.id}" style="display:none">
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
         <div>
@@ -1401,9 +1413,44 @@ function renderSites() {
 
       <button class="btn-save-site" onclick="saveSite('${site.id}')">Save Changes</button>
       <span class="save-status" id="save-status-${site.id}">✓ Saved</span>
+      ${!site.is_builtin ? `<button onclick="deleteSite('${site.id}')" style="float:right;background:none;border:1px solid #6b1515;color:#ff6b6b;font-size:12px;font-weight:700;padding:8px 12px;border-radius:8px;cursor:pointer;">Delete site</button>` : ''}
+      </div>
     `;
     wrap.appendChild(card);
   });
+}
+
+// ── Compact site rows ──────────────────────────────────────────────────────
+function siteWeekly(site) {
+  const p = site.pricing || {};
+  return ['dining_weekly','kitchen_weekly','office_weekly','construction_weekly','residential_weekly']
+    .reduce((t, k) => t + (parseFloat(p[k]) || 0), 0);
+}
+function siteSummaryHtml(site) {
+  const days  = site.assigned_days || ALL_DAYS;
+  const order = ['mon','tue','wed','thu','fri','sat','sun'];
+  const nights = site.is_adhoc ? `Once-off ${site.adhoc_date||''}`
+    : (days.length === 7 ? 'Every night' : (days.length ? order.filter(d => days.includes(d)).map(d => DAY_LABEL[d]).join(' ') : 'No days set'));
+  const crewIds = site.assigned_employees || [];
+  const crew = !crewIds.length ? 'All staff'
+    : crewIds.includes('none') ? 'No staff needed'
+    : crewIds.map(id => (employees.find(e => e.id === id) || {}).name).filter(Boolean).join(', ') || 'All staff';
+  const time = site.start_time ? (_fmt12(site.start_time) + (site.finish_time ? ' → ' + _fmt12(site.finish_time) : '') + (site.overnight ? ' 🌙' : '')) : 'No time set';
+  const wk = siteWeekly(site);
+  const chip = (t, warn) => `<span class="sum-chip${warn ? ' warn' : ''}">${t}</span>`;
+  return chip('🕐 ' + time, !site.start_time) + chip('📅 ' + nights, !site.is_adhoc && !days.length)
+       + chip('👷 ' + crew) + chip(wk ? '$' + wk.toLocaleString('en-AU') + '/wk' : 'No price set', !wk);
+}
+function toggleSiteEdit(siteId) {
+  const body = document.getElementById(`site-body-${siteId}`);
+  const open = body.style.display === 'none';
+  body.style.display = open ? '' : 'none';
+  document.getElementById(`site-edit-btn-${siteId}`).textContent = open ? 'Close' : 'Edit';
+}
+function toggleAddSite() {
+  const box = document.getElementById('addSiteBox');
+  box.style.display = box.style.display === 'none' ? '' : 'none';
+  if (box.style.display === '') box.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
 function toggleDay(siteId, day, el) {
@@ -1692,9 +1739,10 @@ async function deleteSite(siteId) {
 }
 
 // ── Init ───────────────────────────────────────────────────────────────────
-document.getElementById('staffLoginUrl').textContent = window.location.origin + '/checklist';
-loadEmployees();
+document.getElementById('staffLoginUrl').textContent = window.location.origin + '/staff';
+loadEmployees().then(() => { if (sites.length) renderSites(); });   // crew names in the site rows
 loadSites(); // pre-load so client site checkboxes are ready immediately
+{% if initial_tab == 'sites' %}showTab('sites');{% endif %}
 </script>
 </body>
 </html>

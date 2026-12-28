@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roster — Ridgeline</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0d0d0d;color:#f0f0f0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+.topbar{background:#111;border-bottom:1px solid #1e3a1e;padding:10px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.topbar-left{display:flex;align-items:center;gap:14px}
+.topbar-logo{display:flex;align-items:center;line-height:0}
+.topbar-logo img{height:44px;object-fit:contain}
+.back{color:#3d8b3d;text-decoration:none;font-size:14px;font-weight:600}
+h1{font-size:18px;font-weight:800}
+.btn{background:#1a1a1a;border:1px solid #2e2e2e;color:#ddd;padding:9px 14px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;font-family:inherit}
+.btn-green{background:#3d8b3d;border-color:#3d8b3d;color:#fff}
+.container{max-width:1200px;margin:0 auto;padding:22px 16px}
+.lead{font-size:14px;color:#b0b0b0;margin-bottom:14px}
+.scroll{overflow-x:auto;border:1px solid #1e1e1e;border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:860px}
+th,td{border-bottom:1px solid #1b1b1b;border-right:1px solid #1b1b1b;padding:10px;vertical-align:top;text-align:left}
+th{background:#121212;font-size:12px;color:#b0b0b0;text-transform:uppercase;letter-spacing:.5px;position:sticky;top:0}
+th.today{color:#7ee07e}
+td.store{min-width:190px;background:#111}
+.store-name{font-weight:800;font-size:14px}
+.store-addr{font-size:12px;color:#9a9a9a;margin-top:2px}
+.cell{background:#162616;border:1px solid #234a23;border-radius:8px;padding:7px 8px;font-size:12px}
+.cell.night{background:#151a2e;border-color:#2a3560}
+.cell.once{background:#2a1f0a;border-color:#4a3510}
+.cell-time{font-weight:800;color:#e8e8e8}
+.cell-crew{color:#b9b9b9;margin-top:3px;line-height:1.35}
+.cell-crew.none{color:#ffb74d}
+td.today-col{background:#0f170f}
+.off{color:#3a3a3a;font-size:12px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:#b0b0b0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+@media print{
+  body{background:#fff;color:#000}.topbar .btn,.back{display:none}
+  .topbar{background:#fff;border:none}.scroll{border:none}
+  th{background:#eee;color:#000}td.store{background:#fff}
+  .cell,.cell.night,.cell.once{background:#fff;border-color:#999}.cell-time,.cell-crew{color:#000}
+}
+</style>
+{% include '_pwa.html' %}
+</head>
+<body>
+{% include '_loader.html' %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="/home" class="topbar-logo"><img src="/static/logo.png" alt="Ridgeline" onerror="this.style.display='none'"></a>
+    <a href="/home" class="back">← Home</a>
+    <h1>🗓️ Weekly Roster</h1>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button class="btn" onclick="window.print()">Print</button>
+    <a class="btn btn-green" href="/sites">Edit sites</a>
+  </div>
+</div>
+<div class="container">
+  <div class="lead" id="lead">Who cleans which store each night. Overnight shifts sit on the night they start.</div>
+  <div class="scroll"><table id="roster"></table></div>
+  <div class="legend">
+    <span><i class="sw" style="background:#162616;border:1px solid #234a23"></i>Day or evening shift</span>
+    <span><i class="sw" style="background:#151a2e;border:1px solid #2a3560"></i>🌙 Overnight (finishes next morning)</span>
+    <span><i class="sw" style="background:#2a1f0a;border:1px solid #4a3510"></i>Once-off job this week</span>
+  </div>
+</div>
+<script>
+const DAYS = ['mon','tue','wed','thu','fri','sat','sun'];
+const DAY_LABEL = {mon:'Mon',tue:'Tue',wed:'Wed',thu:'Thu',fri:'Fri',sat:'Sat',sun:'Sun'};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmt12(t) { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'pm' : 'am'}`; }
+function weekDates() {
+  const now = new Date(), mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  return Object.fromEntries(DAYS.map((d, i) => { const x = new Date(mon); x.setDate(mon.getDate() + i);
+    return [d, `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`]; }));
+}
+
+async function load() {
+  const [sites, emps] = await Promise.all([fetch('/api/sites').then(r => r.json()), fetch('/api/employees').then(r => r.json())]);
+  const names = Object.fromEntries(emps.map(e => [e.id, e.name]));
+  const dates = weekDates();
+  const todayKey = DAYS[(new Date().getDay() + 6) % 7];
+  const active = sites.filter(s => s.enabled !== false && (!s.is_adhoc || Object.values(dates).includes(s.adhoc_date)));
+  active.sort((a, b) => (a.start_time || '99').localeCompare(b.start_time || '99') || a.name.localeCompare(b.name));
+  document.getElementById('lead').textContent =
+    `${active.length} store${active.length === 1 ? '' : 's'} this week · week of ${new Date(dates.mon + 'T00:00').toLocaleDateString('en-AU', {day: 'numeric', month: 'long'})}. Overnight shifts sit on the night they start.`;
+
+  const head = `<tr><th>Store</th>${DAYS.map(d => `<th class="${d === todayKey ? 'today' : ''}">${DAY_LABEL[d]} ${dates[d].slice(8)}</th>`).join('')}</tr>`;
+  const rows = active.map(s => {
+    const days = s.is_adhoc ? DAYS.filter(d => dates[d] === s.adhoc_date) : (s.assigned_days || DAYS);
+    const crewIds = s.assigned_employees || [];
+    const crew = !crewIds.length ? 'All staff' : crewIds.includes('none') ? 'No staff needed'
+               : crewIds.map(id => names[id]).filter(Boolean).join(', ') || 'All staff';
+    const time = s.start_time ? fmt12(s.start_time) + (s.finish_time ? ' – ' + fmt12(s.finish_time) : '') : 'No time set';
+    const cls = s.is_adhoc ? 'once' : (s.overnight ? 'night' : '');
+    const cells = DAYS.map(d => `<td class="${d === todayKey ? 'today-col' : ''}">${days.includes(d)
+      ? `<div class="cell ${cls}"><div class="cell-time">${s.overnight ? '🌙 ' : ''}${esc(time)}</div>
+           <div class="cell-crew ${crewIds.length ? '' : 'none'}">${esc(crew)}</div></div>`
+      : '<span class="off">—</span>'}</td>`).join('');
+    return `<tr><td class="store"><div class="store-name">${esc(s.name)}</div><div class="store-addr">${esc(s.address || '')}</div></td>${cells}</tr>`;
+  }).join('');
+  document.getElementById('roster').innerHTML = head + (rows || `<tr><td colspan="8" style="padding:30px;color:#9a9a9a;text-align:center">No stores scheduled — add nights in <a href="/sites" style="color:#7ee07e">Sites</a>.</td></tr>`);
+}
+load();
+</script>
+</body>
+</html>
