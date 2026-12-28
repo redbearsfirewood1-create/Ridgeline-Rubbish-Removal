@@ -1280,7 +1280,19 @@ def employee_or_admin_required(f):
 @app.route('/employees')
 @login_required
 def employees_page():
-    return render_template('employees.html')
+    return render_template('employees.html', page_title='Staff', initial_tab='employees')
+
+@app.route('/roster')
+@login_required
+def roster_page():
+    """Weekly roster: stores down the side, nights across, crew in each cell."""
+    return render_template('roster.html')
+
+@app.route('/sites')
+@login_required
+def sites_page():
+    """Stores: times, nights, pricing and crew — its own page (was a tab under Employees)."""
+    return render_template('employees.html', page_title='Sites', initial_tab='sites')
 
 @app.route('/monitor')
 @login_required
@@ -1753,6 +1765,30 @@ def api_checklist_session():
         return jsonify({'employee_id': 'admin', 'employee_name': 'Admin'})
     return jsonify({}), 200
 
+# ── Clean timing ──────────────────────────────────────────────────────────────
+SHORT_CLEAN_MINS = 15          # a clean faster than this is flagged for a look
+
+def _clean_minutes(arrived_at, submitted_at):
+    """Minutes from arrival photo to checklist submit, or None if unknown."""
+    try:
+        a = datetime.fromisoformat(str(arrived_at).replace('Z', ''))
+        b = datetime.fromisoformat(str(submitted_at).replace('Z', ''))
+        if a.tzinfo is None: a = a.replace(tzinfo=SYDNEY_TZ)
+        if b.tzinfo is None: b = b.replace(tzinfo=SYDNEY_TZ)
+        mins = round((b - a).total_seconds() / 60)
+        return mins if 0 <= mins <= 16 * 60 else None
+    except Exception:
+        return None
+
+@app.route('/api/checklist/timing')
+@employee_or_admin_required
+def api_checklist_timing():
+    """Staff app asks before submitting: how long has this clean taken so far?"""
+    a = next((x for x in load_json(ARRIVALS_FILE) if x.get('id') == request.args.get('arrival_id', '')), None)
+    mins = _clean_minutes(a.get('arrived_at') if a else '', sydney_now().isoformat())
+    return jsonify({'minutes': mins, 'short': mins is not None and mins < SHORT_CLEAN_MINS,
+                    'threshold': SHORT_CLEAN_MINS})
+
 # ── Arrival photo ─────────────────────────────────────────────────────────────
 def _valid_shift_date(value):
     """A shift can only be tonight's or last night's — anything else falls back to today."""
@@ -2129,6 +2165,10 @@ def api_submit_checklist():
         if v: done += 1
     record['total_tasks'] = total
     record['done_tasks']  = done
+    # How long the clean took: arrival photo → submit (short cleans get flagged for review)
+    arrival = next((a for a in load_json(ARRIVALS_FILE) if record['arrival_id'] and a.get('id') == record['arrival_id']), None)
+    record['duration_mins'] = _clean_minutes(arrival.get('arrived_at') if arrival else '', record['submitted_at'])
+    record['short_clean']   = record['duration_mins'] is not None and record['duration_mins'] < SHORT_CLEAN_MINS
 
     checklists = load_json(CHECKLISTS_FILE)
     checklists.insert(0, record)
@@ -3096,6 +3136,96 @@ def invoice_edit(inv_id):
 def api_invoices_get():
     invs = _load_invoices()
     return jsonify(sorted(invs.values(), key=lambda x: x.get('created_at',''), reverse=True))
+
+def _invoice_state(inv, today):
+    """paid / overdue / unpaid / draft — the same words Red Bears uses."""
+    st = inv.get('status') or 'draft'
+    if st == 'paid':
+        return 'paid'
+    if st == 'draft' and not inv.get('emailed_at'):
+        return 'draft'
+    due = _clean_date(inv.get('due_date'))
+    return 'overdue' if due and due < today else 'unpaid'
+
+def _inv_sort_key(inv):
+    m = re.search(r'(\d+)$', str(inv.get('invoice_number', '')))
+    return (int(m.group(1)) if m else -1, inv.get('date', ''), inv.get('created_at', ''))
+
+@app.route('/api/invoices/overview')
+@login_required
+def api_invoices_overview():
+    """Invoice list with Outstanding / Overdue / Paid-this-month totals, newest number first."""
+    now   = sydney_now()
+    today = now.strftime('%Y-%m-%d')
+    month = now.strftime('%Y-%m')
+    rows, tot = [], {'outstanding': 0.0, 'overdue': 0.0, 'paid_month': 0.0,
+                     'n_outstanding': 0, 'n_overdue': 0, 'n_paid_month': 0}
+    for inv in sorted(_load_invoices().values(), key=_inv_sort_key, reverse=True):
+        bt, amt = inv.get('bill_to') or {}, _invoice_amount(inv)
+        state = _invoice_state(inv, today)
+        if state in ('unpaid', 'overdue'):
+            tot['outstanding'] += amt; tot['n_outstanding'] += 1
+        if state == 'overdue':
+            tot['overdue'] += amt; tot['n_overdue'] += 1
+        if state == 'paid' and str(inv.get('paid_at') or inv.get('date') or '').startswith(month):
+            tot['paid_month'] += amt; tot['n_paid_month'] += 1
+        rows.append({'id': inv.get('id'), 'number': inv.get('invoice_number') or inv.get('id'),
+                     'customer': bt.get('company') or bt.get('contact') or '', 'email': inv.get('emailed_to') or bt.get('email', ''),
+                     'date': inv.get('date', ''), 'due_date': inv.get('due_date', ''), 'state': state,
+                     'amount': amt, 'emailed_at': inv.get('emailed_at', ''), 'paid_at': inv.get('paid_at', '')})
+    return jsonify({'invoices': rows, 'totals': {k: round(v, 2) if isinstance(v, float) else v for k, v in tot.items()}})
+
+@app.route('/api/invoices/<inv_id>/mark-paid', methods=['POST'])
+@login_required
+def api_invoice_mark_paid(inv_id):
+    invs = _load_invoices()
+    if inv_id not in invs:
+        return jsonify({'error': 'Not found'}), 404
+    invs[inv_id]['status']  = 'paid'
+    invs[inv_id]['paid_at'] = _clean_date((request.get_json(silent=True) or {}).get('paid_at')) or sydney_now().strftime('%Y-%m-%d')
+    _save_invoices(invs)
+    return jsonify({'ok': True})
+
+@app.route('/api/invoices/<inv_id>/mark-unpaid', methods=['POST'])
+@login_required
+def api_invoice_mark_unpaid(inv_id):
+    """Undo for a mistaken 'Paid'."""
+    invs = _load_invoices()
+    if inv_id not in invs:
+        return jsonify({'error': 'Not found'}), 404
+    invs[inv_id]['status'] = 'sent' if invs[inv_id].get('emailed_at') else 'draft'
+    invs[inv_id].pop('paid_at', None)
+    _save_invoices(invs)
+    return jsonify({'ok': True})
+
+# ── M2: what's happening right now (home page strip) ─────────────────────────
+@app.route('/api/today-summary')
+@login_required
+def api_today_summary():
+    from datetime import timedelta
+    now   = sydney_now()
+    view  = _sites_in_view(now)
+    keys  = {(v['sid'], v['shift_date']) for v in view}
+    arr   = load_json(ARRIVALS_FILE)
+    cls   = load_json(CHECKLISTS_FILE)
+    checked = {(a.get('site_id'), _arrival_shift_date(a)) for a in arr} & keys
+    done    = {(c.get('site_id'), c.get('date')) for c in cls} & keys
+    today   = now.strftime('%Y-%m-%d')
+    week0   = _this_week_dates()['mon']
+    owing   = [(_invoice_state(i, today), _invoice_amount(i)) for i in _load_invoices().values()]
+    overdue = [a for st, a in owing if st == 'overdue']
+    started = [v for v in view if (_shift_start_dt(v['sc'], v['shift_date']) or now) <= now]
+    return jsonify({
+        'stores_now':     len(view),
+        'stores_started': len(started),
+        'checked_in':     len(checked),
+        'cleans_done':    len(done),
+        'not_checked_in': len([v for v in started if (v['sid'], v['shift_date']) not in checked]),
+        'overdue_count':  len(overdue),
+        'overdue_amount': round(sum(overdue), 2),
+        'outstanding_amount': round(sum(a for st, a in owing if st in ('unpaid', 'overdue')), 2),
+        'short_cleans_week': sum(1 for c in cls if c.get('short_clean') and (c.get('date') or '') >= week0),
+    })
 
 @app.route('/api/invoices', methods=['POST'])
 @login_required
