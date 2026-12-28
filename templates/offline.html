@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ pwa.short_name }} — Offline</title>
+<meta name="theme-color" content="{{ pwa.theme }}">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0d0d0d;color:#f0f0f0;
+    font-family:-apple-system,system-ui,Arial,sans-serif;padding:24px;text-align:center}
+  img{width:96px;height:96px;border-radius:22px;margin-bottom:22px}
+  h1{font-size:22px;font-weight:800;margin-bottom:8px}
+  p{color:#999;font-size:15px;line-height:1.5;max-width:320px;margin:0 auto 24px}
+  button{background:{{ pwa.accent }};color:#fff;border:none;border-radius:12px;padding:14px 28px;font-size:16px;font-weight:800;cursor:pointer}
+</style>
+</head>
+<body>
+  <div>
+    <img src="/static/icons/apple-touch-icon.png" alt="{{ pwa.name }}">
+    <h1>You're offline</h1>
+    <p>No internet connection right now. Your work is safe — check your signal or Wi-Fi and try again.</p>
+    <button onclick="location.reload()">Try again</button>
+  </div>
+  <script>window.addEventListener('online', function(){ location.reload(); });</script>
+</body>
+</html>

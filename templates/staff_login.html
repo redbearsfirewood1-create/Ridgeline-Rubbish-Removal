@@ -3,10 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<meta name="theme-color" content="#3d8b3d">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Ridgeline Staff">
 <title>Ridgeline — Staff Login</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -90,6 +86,7 @@ select:focus, input:focus{border-color:#3d8b3d;}
 
 .footer{margin-top:28px;font-size:12px;color:#444;text-align:center;}
 </style>
+{% set pwa_hint = true %}{% include '_pwa.html' %}
 </head>
 <body>
 

@@ -1,0 +1,56 @@
+{# Installable web app settings. Goes inside <head> on every page: {% include '_pwa.html' %}
+   Values come from the `pwa` context set in app.py. Pages that should show the
+   "Add to Home Screen" tip set {% set pwa_hint = true %} before including. #}
+<link rel="manifest" href="/manifest.webmanifest?start={{ pwa.start | urlencode }}">
+<meta name="theme-color" content="{{ pwa.theme }}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="{{ pwa.short_name }}">
+<meta name="application-name" content="{{ pwa.short_name }}">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
+<style>
+  /* App-like feel when opened from the home screen */
+  html{-webkit-text-size-adjust:100%;}
+  body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none;}
+  @media (display-mode: standalone){ body{-webkit-user-select:none;user-select:none;} input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;} }
+  .pwa-hint{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:7000;background:#1c1c1e;color:#f2f2f7;
+    border:1px solid #333;border-radius:16px;padding:14px 16px 14px 14px;display:none;gap:12px;align-items:center;font:14px/1.4 -apple-system,system-ui,Arial,sans-serif;
+    box-shadow:0 12px 40px rgba(0,0,0,.55);animation:pwaUp .25s ease-out}
+  .pwa-hint.show{display:flex}
+  .pwa-hint img{width:44px;height:44px;border-radius:10px;flex-shrink:0}
+  .pwa-hint b{display:block;font-size:15px;margin-bottom:2px}
+  .pwa-hint .share{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin:0 2px}
+  .pwa-hint button{margin-left:auto;align-self:flex-start;background:none;border:none;color:#8e8e93;font-size:22px;line-height:1;cursor:pointer;padding:0 0 0 6px}
+  @keyframes pwaUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+</style>
+<script>
+(function(){
+  // Offline screen + install support (pages are never cached, so you always see live data)
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function(){ navigator.serviceWorker.register('/sw.js').catch(function(){}); });
+  }
+  {% if pwa_hint %}
+  // One-time tip for iPhone/iPad users still in Safari: how to install the app
+  window.addEventListener('load', function(){
+    try {
+      var ua = navigator.userAgent || '';
+      var iOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var safari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|GSA/.test(ua);
+      var installed = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+      if (!iOS || !safari || installed || localStorage.getItem('pwaHintDismissed')) return;
+      var d = document.createElement('div');
+      d.className = 'pwa-hint show';
+      d.setAttribute('role', 'dialog');
+      d.innerHTML = '<img src="/static/icons/apple-touch-icon.png" alt="">' +
+        '<div><b>Install {{ pwa.short_name }} on your phone</b>Tap <svg class="share" viewBox="0 0 24 24" fill="none" stroke="#0a84ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg> Share, then <b style="display:inline;font-size:14px">Add to Home Screen</b>.</div>' +
+        '<button aria-label="Close">×</button>';
+      d.querySelector('button').onclick = function(){ localStorage.setItem('pwaHintDismissed', '1'); d.remove(); };
+      document.body.appendChild(d);
+    } catch(e) {}
+  });
+  {% endif %}
+})();
+</script>
