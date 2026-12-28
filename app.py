@@ -201,12 +201,26 @@ def login():
 @app.route('/apple-touch-icon.png')
 @app.route('/apple-touch-icon-precomposed.png')
 def apple_touch_icon():
-    return send_from_directory('static', 'logo.png', mimetype='image/png')
+    return send_from_directory(os.path.join('static', 'icons'), 'apple-touch-icon.png', mimetype='image/png')
 
 @app.route('/logout')
 def logout():
     session.clear()
     return redirect(url_for('login'))
+
+# ── Installable phone app (Add to Home Screen) ────────────────────────────────
+from pwa import install_pwa
+
+def _pwa_start(path):
+    if path.startswith(('/checklist', '/staff')):
+        return '/checklist'                      # cleaners open straight to their checklist
+    if path.startswith('/client'):
+        return '/client'                         # clients open their portal
+    return '/'                                   # admin: login, or home if already signed in
+
+install_pwa(app, name='Ridgeline Property Care', short_name='Ridgeline', theme='#111111',
+            accent='#3d8b3d', background='#0d0d0d', start_for_path=_pwa_start,
+            allowed_starts=('/', '/checklist', '/client'))
 
 @app.route('/home')
 @login_required
@@ -798,7 +812,7 @@ def api_revenue_summary():
 
     # Actual revenue/labor from completed checklists this week + this month
     now         = sydney_now()
-    week_start  = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0)
+    week_start  = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     quarter_start = month_start.replace(month=((now.month - 1) // 3) * 3 + 1)
     year_start  = month_start.replace(month=1)
@@ -1204,6 +1218,7 @@ def checklist_login():
             emps   = load_json(EMPLOYEES_FILE)
             emp    = next((e for e in emps if e['id']==emp_id and str(e.get('pin',''))==pin and e.get('active',True)), None)
             if emp:
+                session.permanent = True                 # stay signed in on the phone app
                 session['employee_id']   = emp['id']
                 session['employee_name'] = emp['name']
                 return jsonify({'ok': True, 'name': emp['name']})
@@ -1215,6 +1230,7 @@ def checklist_login():
             emps   = load_json(EMPLOYEES_FILE)
             emp    = next((e for e in emps if e['id']==emp_id and str(e.get('pin',''))==pin and e.get('active',True)), None)
             if emp:
+                session.permanent = True                 # stay signed in on the phone app
                 session['employee_id']   = emp['id']
                 session['employee_name'] = emp['name']
                 return redirect(url_for('checklist_home'))
@@ -1246,6 +1262,7 @@ def staff_login():
         emps   = load_json(EMPLOYEES_FILE)
         emp    = next((e for e in emps if e['id']==emp_id and str(e.get('pin',''))==pin and e.get('active',True)), None)
         if emp:
+            session.permanent = True                     # stay signed in on the phone app
             session['employee_id']   = emp['id']
             session['employee_name'] = emp['name']
             return redirect(url_for('checklist_home'))
