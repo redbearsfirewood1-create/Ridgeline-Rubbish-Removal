@@ -80,6 +80,7 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 .btn-nav-site span{font-size:24px;line-height:1;}
 .btn-nav-site:active{background:#1d3550;}
 .btn-nav-site.disabled{opacity:.35;pointer-events:none;}
+.night-tag{display:inline-block;margin-top:5px;margin-left:4px;font-size:11px;font-weight:800;color:#9fb7ff;background:#141a2e;border:1px solid #2a3560;border-radius:6px;padding:2px 7px;}
 .adhoc-tag{display:inline-block;margin-top:5px;margin-left:4px;font-size:11px;font-weight:800;color:#ffb74d;background:#2a1f0a;border:1px solid #4a3510;border-radius:6px;padding:2px 7px;}
 .btn-back-sites{display:inline-flex;align-items:center;gap:6px;background:none;border:1px solid #333;color:#aaa;
   font-size:14px;font-weight:700;padding:10px 14px;border-radius:10px;margin-bottom:14px;cursor:pointer;}
@@ -438,6 +439,19 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 <script>
 const TODAY = '{{ today }}';
 const TODAY_DAY = '{{ day }}';
+// The date a clean belongs to. Overnight stores (e.g. 11:30 pm → 6 am) keep the date
+// of the night they started, even after midnight.
+function shiftDate() { return (currentSiteData && currentSiteData.shift_date) || TODAY; }
+function fmtTime(t) {
+  if (!t) return '';
+  const [h, m] = t.split(':').map(Number);
+  const ap = h >= 12 ? 'pm' : 'am', h12 = (h % 12) || 12;
+  return `${h12}:${String(m).padStart(2,'0')} ${ap}`;
+}
+function shiftLabel(s) {
+  if (!s.start_time) return '';
+  return s.finish_time ? `${fmtTime(s.start_time)} → ${fmtTime(s.finish_time)}` : fmtTime(s.start_time);
+}
 const DAY_NAMES = ['mon','tue','wed','thu','fri','sat','sun'];
 const DAY_LABELS = {mon:'Mon',tue:'Tue',wed:'Wed',thu:'Thu',fri:'Fri',sat:'Sat',sun:'Sun'};
 const DAY_FULL = {mon:'Monday',tue:'Tuesday',wed:'Wednesday',thu:'Thursday',fri:'Friday',sat:'Saturday',sun:'Sunday'};
@@ -565,7 +579,7 @@ function renderWeekRow(weekData) {
           <div class="week-site-entry">
             <div class="week-site-name">${s.name}</div>
             ${s.address   ? `<div class="week-site-addr">📍 ${s.address}</div>` : ''}
-            ${s.start_time? `<div class="week-site-time">⏰ ${s.start_time}</div>` : ''}
+            ${s.start_time? `<div class="week-site-time">⏰ ${shiftLabel(s)}${s.overnight?' 🌙':''}</div>` : ''}
           </div>`).join('')
       : '';
     return `
@@ -604,7 +618,9 @@ function renderTodaySites(sites) {
         <div class="site-bubble-body">
           <div class="site-bubble-name">${s.name}</div>
           ${s.address ? `<div class="site-bubble-addr">📍 ${s.address}</div>` : ''}
-          ${s.start_time ? `<span class="site-bubble-time">⏰ ${s.start_time}</span>` : ''}
+          ${s.start_time ? `<span class="site-bubble-time">⏰ ${shiftLabel(s)}</span>` : ''}
+          ${s.carried_over ? `<span class="night-tag">🌙 ${DAY_FULL[s.shift_day]||''} night shift</span>`
+            : (s.overnight ? `<span class="night-tag">🌙 Overnight</span>` : '')}
           ${s.is_adhoc ? `<span class="adhoc-tag">⚡ Once-off</span>` : ''}
         </div>
         <div class="site-bubble-arrow">›</div>
@@ -647,7 +663,7 @@ function startSite(idx) {
 
 async function _resumeChecklist(saved) {
   try {
-    const d = new Date(TODAY + 'T12:00:00');
+    const d = new Date(shiftDate() + 'T12:00:00');
     const dayAbbr = DAY_NAMES[d.getDay()===0 ? 6 : d.getDay()-1];
     const r = await fetch(`/api/checklist/template/${currentSite}?day=${dayAbbr}`);
     currentTemplate = await r.json();
@@ -657,7 +673,7 @@ async function _resumeChecklist(saved) {
     proofUploaded = {};
     document.getElementById('clSiteName').textContent = currentTemplate.site_name;
     document.getElementById('clMeta').textContent =
-      `${DAY_FULL[dayAbbr]} ${TODAY}  ·  ${currentEmployee?.name||''}`;
+      `${DAY_FULL[dayAbbr]} ${shiftDate()}${currentSiteData&&currentSiteData.overnight?' (night)':''}  ·  ${currentEmployee?.name||''}`;
     buildChecklistUI_restored(currentTemplate, taskState, weeklyState);
     buildProofSection(currentTemplate.proof_photos || []);
     updateProgress();
@@ -805,6 +821,7 @@ async function _saveArrival() {
   try {
     const fd = new FormData();
     fd.append('site_id', currentSite);
+    fd.append('shift_date', shiftDate());
     fd.append('lat',      gpsData.lat      || '');
     fd.append('lng',      gpsData.lng      || '');
     fd.append('accuracy', gpsData.accuracy || '');
@@ -835,7 +852,7 @@ async function confirmArrival() {
 
 // ── Checklist ──────────────────────────────────────────────────────────────
 async function loadChecklist() {
-  const d = new Date(TODAY + 'T12:00:00');
+  const d = new Date(shiftDate() + 'T12:00:00');
   const dayAbbr = DAY_NAMES[d.getDay()===0 ? 6 : d.getDay()-1];
   try {
     const r = await fetch(`/api/checklist/template/${currentSite}?day=${dayAbbr}`);
@@ -843,7 +860,7 @@ async function loadChecklist() {
     taskState = {}; weeklyState = {}; proofUploaded = {};
     document.getElementById('clSiteName').textContent = currentTemplate.site_name;
     document.getElementById('clMeta').textContent =
-      `${DAY_FULL[dayAbbr]} ${TODAY}  ·  ${currentEmployee?.name||''}`;
+      `${DAY_FULL[dayAbbr]} ${shiftDate()}${currentSiteData&&currentSiteData.overnight?' (night)':''}  ·  ${currentEmployee?.name||''}`;
     buildChecklistUI(currentTemplate);
     buildProofSection(currentTemplate.proof_photos || []);
     updateProgress();
@@ -895,8 +912,8 @@ function buildSection(name, tasks, isWeekly) {
 
 // ── Progress persistence (localStorage) ────────────────────────────────────
 function _progressKey() {
-  if (!currentEmployee || !currentSite || !TODAY) return null;
-  return `rl_cl_${TODAY}_${currentEmployee.id}_${currentSite}`;
+  if (!currentEmployee || !currentSite || !shiftDate()) return null;
+  return `rl_cl_${shiftDate()}_${currentEmployee.id}_${currentSite}`;
 }
 function saveProgress() {
   const key = _progressKey(); if (!key) return;
@@ -1006,7 +1023,7 @@ async function submitChecklist() {
   document.getElementById('btnSubmit').disabled = true;
   document.getElementById('btnSubmit').textContent = 'Submitting…';
 
-  const d = new Date(TODAY+'T12:00:00');
+  const d = new Date(shiftDate()+'T12:00:00');
   const dayAbbr = DAY_NAMES[d.getDay()===0?6:d.getDay()-1];
 
   try {
@@ -1015,7 +1032,7 @@ async function submitChecklist() {
       body: JSON.stringify({
         site_id:            currentSite,
         site_name:          currentTemplate.site_name,
-        date:               TODAY,
+        date:               shiftDate(),
         day:                dayAbbr,
         daily_items:        taskState,
         weekly_items:       weeklyState,

@@ -329,6 +329,14 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
   <div class="rl-dots"><div class="rl-dot"></div><div class="rl-dot"></div><div class="rl-dot"></div></div>
 </div>
 <script>
+function _fmt12(t){ if(!t) return ''; const [h,m]=t.split(':').map(Number); return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h>=12?'pm':'am'}`; }
+function shiftLbl(site){
+  let l = _fmt12(site.start_time);
+  if (site.finish_time) l += ` → ${_fmt12(site.finish_time)}`;
+  if (site.carried_over) l += ' 🌙 last night'; else if (site.overnight) l += ' 🌙';
+  return l;
+}
+
 (function(){
   var L=document.getElementById('rl-page-loader');
   if(!L) return;
@@ -474,7 +482,7 @@ function renderSites(sites) {
   let checked=0, pending=0, yellow=0, red=0;
   sb.innerHTML = sites.map(site => {
     const overall  = siteOverall(site.employees);
-    const startLbl = site.start_time ? `🕐 ${site.start_time}` : '—';
+    const startLbl = site.start_time ? `🕐 ${shiftLbl(site)}` : '—';
     const clientInfo = siteClientMap[site.id] || {};
     const siteIcon = clientInfo.logo_url
       ? `<img src="${clientInfo.logo_url}" alt="${clientInfo.client_name||''}" style="width:28px;height:28px;object-fit:contain;border-radius:4px;background:#fff;padding:1px;">`
@@ -727,7 +735,7 @@ function addMarker(site, lat, lng, bounds) {
   const info   = new google.maps.InfoWindow({content:`
     <div style="background:#111;color:#f0f0f0;padding:12px 14px;border-radius:10px;min-width:180px;font-family:Arial,sans-serif;">
       <strong style="font-size:13px;display:block;margin-bottom:4px;">${logoHtml}${site.name}</strong>
-      ${site.start_time?`<span style="font-size:11px;color:#888;">🕐 Start: ${site.start_time}</span><br>`:''}
+      ${site.start_time?`<span style="font-size:11px;color:#888;">🕐 ${shiftLbl(site)}</span><br>`:''}
       ${site.employees.map(e=>`
         <div style="display:flex;flex-direction:column;margin-top:8px;background:#1a1a1a;border-radius:7px;padding:7px 9px;">
           <div style="display:flex;align-items:center;gap:7px;">

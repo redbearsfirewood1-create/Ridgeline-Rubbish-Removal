@@ -1220,12 +1220,22 @@ function renderSites() {
                  placeholder="e.g. 123 Main St, Sydney NSW"
                  style="background:#111;border:1px solid #333;color:#f0f0f0;font-size:13px;padding:9px 10px;border-radius:8px;width:100%;outline:none;">
         </div>
-        <div>
-          <div style="font-size:11px;color:#888;margin-bottom:4px;">🕐 Scheduled Start Time</div>
-          <input id="siteStart-${site.id}" type="time" value="${site.start_time||''}"
-                 style="background:#111;border:1px solid #333;color:#f0f0f0;font-size:13px;padding:9px 10px;border-radius:8px;width:100%;outline:none;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div>
+            <div style="font-size:11px;color:#888;margin-bottom:4px;">🕐 Start</div>
+            <input id="siteStart-${site.id}" type="time" value="${site.start_time||''}"
+                   oninput="updateShiftHint('${site.id}')"
+                   style="background:#111;border:1px solid #333;color:#f0f0f0;font-size:13px;padding:9px 10px;border-radius:8px;width:100%;outline:none;">
+          </div>
+          <div>
+            <div style="font-size:11px;color:#888;margin-bottom:4px;">🏁 Finish</div>
+            <input id="siteFinish-${site.id}" type="time" value="${site.finish_time||''}"
+                   oninput="updateShiftHint('${site.id}')"
+                   style="background:#111;border:1px solid #333;color:#f0f0f0;font-size:13px;padding:9px 10px;border-radius:8px;width:100%;outline:none;">
+          </div>
         </div>
       </div>
+      <div id="shiftHint-${site.id}" style="font-size:12px;margin:-6px 0 14px;color:#9fb7ff;">${shiftHintText(site.start_time, site.finish_time)}</div>
 
       <div style="margin-bottom:14px;">
         <div style="font-size:11px;color:#888;margin-bottom:6px;">🖼️ Site Logo</div>
@@ -1443,6 +1453,21 @@ async function uploadSiteLogo(siteId, input) {
   }
 }
 
+
+// ── Shift times: finish earlier than start = overnight (counts on the night it starts)
+function _fmt12(t){ if(!t) return ''; const [h,m]=t.split(':').map(Number); return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h>=12?'pm':'am'}`; }
+function shiftHintText(start, finish){
+  if (!start || !finish) return '';
+  if (finish < start) return `🌙 Overnight shift: ${_fmt12(start)} → ${_fmt12(finish)} next morning. Tick the day the shift STARTS (e.g. Mon = Monday night).`;
+  return `${_fmt12(start)} → ${_fmt12(finish)}`;
+}
+function updateShiftHint(siteId){
+  const st = document.getElementById(`siteStart-${siteId}`)?.value || '';
+  const fn = document.getElementById(`siteFinish-${siteId}`)?.value || '';
+  const el = document.getElementById(`shiftHint-${siteId}`);
+  if (el) el.textContent = shiftHintText(st, fn);
+}
+
 async function saveSite(siteId) {
   const activeDays = [];
   document.querySelectorAll(`#days-${siteId} .day-toggle.on`).forEach(el => {
@@ -1468,6 +1493,7 @@ async function saveSite(siteId) {
   const kitchenEl = document.getElementById(`siteKitchen-${siteId}`);
   const addressEl = document.getElementById(`siteAddress-${siteId}`);
   const startEl   = document.getElementById(`siteStart-${siteId}`);
+  const finishEl  = document.getElementById(`siteFinish-${siteId}`);
   const typeEl    = document.getElementById(`siteType-${siteId}`);
   // Collect pricing fields
   const siteTypeVal = typeEl ? typeEl.value : 'restaurant';
@@ -1517,6 +1543,7 @@ async function saveSite(siteId) {
     has_kitchen: kitchenEl ? kitchenEl.value === 'true'  : undefined,
     address:     addressEl ? addressEl.value.trim()      : undefined,
     start_time:  startEl   ? startEl.value               : undefined,
+    finish_time: finishEl  ? finishEl.value              : undefined,
     site_type:   typeEl    ? typeEl.value                : undefined,
     pricing,
     num_rooms,
@@ -1529,6 +1556,7 @@ async function saveSite(siteId) {
   if (payload.has_kitchen === undefined) delete payload.has_kitchen;
   if (payload.address  === undefined)    delete payload.address;
   if (payload.start_time === undefined)  delete payload.start_time;
+  if (payload.finish_time === undefined) delete payload.finish_time;
   if (payload.site_type === undefined)   delete payload.site_type;
 
   try {
