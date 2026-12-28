@@ -1178,6 +1178,20 @@ def _overnight_still_running(sc, now):
     latest = now.replace(hour=OVERNIGHT_LATEST_HOUR, minute=0, second=0, microsecond=0)
     return now < min(until, latest)
 
+def _in_shift(sc, shift_date, when_iso):
+    """Could a record at this time belong to this shift? An overnight shift's arrival or
+    checklist can't come from hours before it starts (e.g. last night's clean finishing at 7 am)."""
+    from datetime import timedelta
+    if not _is_overnight(sc):
+        return True
+    start = _shift_start_dt(sc, shift_date)
+    try:
+        t = datetime.fromisoformat(str(when_iso).replace('Z', ''))
+        if t.tzinfo is None: t = t.replace(tzinfo=SYDNEY_TZ)
+    except Exception:
+        return True
+    return start is None or t >= start - timedelta(hours=4)
+
 def _arrival_shift_date(a):
     return a.get('shift_date') or (a.get('arrived_at') or '')[:10]
 
@@ -2814,10 +2828,10 @@ def api_live_status():
         # Arrivals + checklists for THIS shift (an overnight shift keeps its start date)
         site_arrivals = {}
         for a in all_arr:
-            if a.get('site_id') == sid and _arrival_shift_date(a) == shift_date:
+            if a.get('site_id') == sid and _arrival_shift_date(a) == shift_date and _in_shift(sc, shift_date, a.get('arrived_at')):
                 site_arrivals.setdefault(a['employee_id'], a)
         cl_map = {c.get('employee_id',''): c for c in all_cls
-                  if c.get('site_id') == sid and c.get('date','') == shift_date}
+                  if c.get('site_id') == sid and c.get('date','') == shift_date and _in_shift(sc, shift_date, c.get('submitted_at'))}
         sched = _shift_start_dt(sc, shift_date)
 
         emp_statuses = []
@@ -3208,8 +3222,13 @@ def api_today_summary():
     keys  = {(v['sid'], v['shift_date']) for v in view}
     arr   = load_json(ARRIVALS_FILE)
     cls   = load_json(CHECKLISTS_FILE)
-    checked = {(a.get('site_id'), _arrival_shift_date(a)) for a in arr} & keys
-    done    = {(c.get('site_id'), c.get('date')) for c in cls} & keys
+    sc_of   = {(v['sid'], v['shift_date']): v['sc'] for v in view}
+    checked = {(a.get('site_id'), _arrival_shift_date(a)) for a in arr
+               if (a.get('site_id'), _arrival_shift_date(a)) in keys
+               and _in_shift(sc_of[(a.get('site_id'), _arrival_shift_date(a))], _arrival_shift_date(a), a.get('arrived_at'))}
+    done    = {(c.get('site_id'), c.get('date')) for c in cls
+               if (c.get('site_id'), c.get('date')) in keys
+               and _in_shift(sc_of[(c.get('site_id'), c.get('date'))], c.get('date'), c.get('submitted_at'))}
     today   = now.strftime('%Y-%m-%d')
     week0   = _this_week_dates()['mon']
     owing   = [(_invoice_state(i, today), _invoice_amount(i)) for i in _load_invoices().values()]
@@ -3218,6 +3237,7 @@ def api_today_summary():
     return jsonify({
         'stores_now':     len(view),
         'stores_started': len(started),
+        'next_start':     min((v['sc'].get('start_time', '') for v in view if v not in started and v['sc'].get('start_time')), default=''),
         'checked_in':     len(checked),
         'cleans_done':    len(done),
         'not_checked_in': len([v for v in started if (v['sid'], v['shift_date']) not in checked]),
