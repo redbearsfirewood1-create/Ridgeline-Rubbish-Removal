@@ -697,7 +697,7 @@ def api_cleaning_kpis():
     # Build arrival lookup: (employee_id, site_id, date_str) -> arrived_at ISO string
     arr_map = {}
     for a in arrivals:
-        date = (a.get('arrived_at') or '')[:10]
+        date = _arrival_shift_date(a)
         key  = (a.get('employee_id',''), a.get('site_id',''), date)
         if key not in arr_map:
             arr_map[key] = a.get('arrived_at','')
@@ -713,7 +713,7 @@ def api_cleaning_kpis():
         if not sub_at or not eid or not sid:
             continue
 
-        date = sub_at[:10]
+        date = cl.get('date') or sub_at[:10]
         try:
             sub_dt = datetime.fromisoformat(sub_at)
             dow    = sub_dt.strftime('%A')
@@ -823,7 +823,7 @@ def api_revenue_summary():
     first_activity = []
 
     for cl in checklists:
-        raw = cl.get('submitted_at') or cl.get('date') or ''
+        raw = cl.get('date') or cl.get('submitted_at') or ''   # shift date: an overnight clean counts on the night it started
         if not raw: continue
         try:
             sub_dt = datetime.fromisoformat(raw.replace('Z', ''))
@@ -1129,6 +1129,87 @@ def _this_week_dates():
     monday = today - timedelta(days=today.weekday())
     return {d: (monday + timedelta(days=i)).isoformat() for i, d in enumerate(_DAY_NAMES)}
 
+# ── Shift times (incl. overnight shifts, e.g. 11:30 pm → 6:00 am) ─────────────
+# An overnight shift belongs to the night it STARTS: ticking "Mon" means the
+# Monday-night shift that finishes Tuesday morning. Its checklist is dated Monday.
+OVERNIGHT_GRACE_HOURS = 4      # keep last night's store on staff phones this long after finish
+OVERNIGHT_LATEST_HOUR = 12     # …but never past midday
+
+def _hm(value):
+    """'23:30' -> (23, 30); anything invalid -> None."""
+    try:
+        h, m = map(int, str(value).strip().split(':')[:2])
+        if 0 <= h < 24 and 0 <= m < 60:
+            return h, m
+    except Exception:
+        pass
+    return None
+
+def _clean_time(value):
+    hm = _hm(value)
+    return f'{hm[0]:02d}:{hm[1]:02d}' if hm else ''
+
+def _is_overnight(sc):
+    st, fn = _hm(sc.get('start_time', '')), _hm(sc.get('finish_time', ''))
+    return bool(st and fn and fn < st)
+
+def _shift_times(sc):
+    """Fields every site payload carries about its times."""
+    return {
+        'start_time':  sc.get('start_time', ''),
+        'finish_time': sc.get('finish_time', ''),
+        'overnight':   _is_overnight(sc),
+    }
+
+def _shift_start_dt(sc, shift_date):
+    """Scheduled start as a Sydney datetime on the shift's date (None if no start time)."""
+    hm = _hm(sc.get('start_time', ''))
+    if not hm: return None
+    d = datetime.fromisoformat(str(shift_date)[:10])
+    return d.replace(hour=hm[0], minute=hm[1], second=0, microsecond=0, tzinfo=SYDNEY_TZ)
+
+def _overnight_still_running(sc, now):
+    """Is last night's overnight shift still on (or only just finished)?"""
+    from datetime import timedelta
+    fn = _hm(sc.get('finish_time', ''))
+    if not fn: return False
+    until  = now.replace(hour=fn[0], minute=fn[1], second=0, microsecond=0) + timedelta(hours=OVERNIGHT_GRACE_HOURS)
+    latest = now.replace(hour=OVERNIGHT_LATEST_HOUR, minute=0, second=0, microsecond=0)
+    return now < min(until, latest)
+
+def _arrival_shift_date(a):
+    return a.get('shift_date') or (a.get('arrived_at') or '')[:10]
+
+def _sites_in_view(now=None):
+    """
+    Sites the crew should see right now, each tied to its shift date
+    = today's scheduled sites + last night's overnight sites that are still running.
+    While last night's shift for a store is still on, tonight's shift for the same
+    store is held back so staff never see the same store twice.
+    """
+    from datetime import timedelta
+    now   = now or sydney_now()
+    today = now.date()
+    yday  = today - timedelta(days=1)
+    all_cfg = load_all_site_configs()
+    try:
+        with open(SITES_CONFIG_FILE) as f: scfg = json.load(f)
+    except: scfg = {}
+    default = {'assigned_days': _DAY_NAMES, 'assigned_employees': [], 'enabled': True}
+    carried, normal = [], []
+    for sid, t in get_templates().items():
+        cfg = all_cfg.get(sid, default)
+        sc  = scfg.get(sid, {})
+        if (_is_overnight(sc) and _overnight_still_running(sc, now)
+                and _site_runs_on(sc, cfg, _DAY_NAMES[yday.weekday()], yday.isoformat())):
+            carried.append({'sid': sid, 't': t, 'cfg': cfg, 'sc': sc, 'carried': True,
+                            'shift_date': yday.isoformat(), 'shift_day': _DAY_NAMES[yday.weekday()]})
+            continue
+        if _site_runs_on(sc, cfg, _DAY_NAMES[today.weekday()], today.isoformat()):
+            normal.append({'sid': sid, 't': t, 'cfg': cfg, 'sc': sc, 'carried': False,
+                           'shift_date': today.isoformat(), 'shift_day': _DAY_NAMES[today.weekday()]})
+    return carried + normal
+
 _templates_cache = None
 _templates_mtime  = 0
 
@@ -1390,7 +1471,7 @@ def api_attendance():
     _, days_in_month = cal_mod.monthrange(year, mo)
     prefix = f'{year:04d}-{mo:02d}'
 
-    arrivals   = [a for a in load_json(ARRIVALS_FILE)   if a.get('arrived_at','').startswith(prefix)]
+    arrivals   = [a for a in load_json(ARRIVALS_FILE)   if _arrival_shift_date(a).startswith(prefix)]
     checklists = [c for c in load_json(CHECKLISTS_FILE) if c.get('date','').startswith(prefix)]
     templates  = get_templates()
     try:
@@ -1406,7 +1487,7 @@ def api_attendance():
     # Group by date → employee → sites
     day_map = {}
     for a in arrivals:
-        date = a.get('arrived_at','')[:10]
+        date = _arrival_shift_date(a)
         eid  = a.get('employee_id','')
         sid  = a.get('site_id','')
         ename = a.get('employee_name', eid)
@@ -1487,7 +1568,7 @@ def api_get_sites():
             'site_type':    sc.get('site_type', 'restaurant'),
             'is_builtin':   sid in _BASE_TEMPLATES,
             'address':      sc.get('address', ''),
-            'start_time':   sc.get('start_time', ''),
+            **_shift_times(sc),
             'logo_url':     f'/site-logos/{logo}' if logo else '',
             'pricing':      sc.get('pricing', {}),
             'num_rooms':    sc.get('num_rooms', ''),
@@ -1536,6 +1617,8 @@ def api_create_site():
     if is_adhoc:
         scfg[sid]['is_adhoc']   = True
         scfg[sid]['adhoc_date'] = adhoc_date
+    for key in ('start_time', 'finish_time'):
+        if _clean_time(data.get(key)): scfg[sid][key] = _clean_time(data.get(key))
     save_json(SITES_CONFIG_FILE, scfg)
     return jsonify({
         'id': sid, 'name': name, 'has_kitchen': has_kitchen, 'site_type': site_type,
@@ -1575,7 +1658,9 @@ def api_update_site(site_id):
     data = dict(request.get_json() or {})
     # Save name/has_kitchen/start_time/address to sites_config.json if present
     site_meta = {}
-    for key in ('name', 'has_kitchen', 'start_time', 'address', 'site_type', 'pricing', 'num_rooms', 'num_bathrooms', 'property_type', 'waste_type', 'skip_bin_size'):
+    for key in ('start_time', 'finish_time'):
+        if key in data: site_meta[key] = _clean_time(data.pop(key))
+    for key in ('name', 'has_kitchen', 'address', 'site_type', 'pricing', 'num_rooms', 'num_bathrooms', 'property_type', 'waste_type', 'skip_bin_size'):
         if key in data: site_meta[key] = data.pop(key)
     if 'is_adhoc' in data:
         site_meta['is_adhoc'] = bool(data.pop('is_adhoc'))
@@ -1616,29 +1701,25 @@ def api_delete_site(site_id):
 @app.route('/api/sites/today')
 @employee_or_admin_required
 def api_sites_today():
-    day     = _today_day_abbr()
-    today   = sydney_now().strftime('%Y-%m-%d')
-    emp_id  = session.get('employee_id')
-    all_cfg = load_all_site_configs()          # sites.json  — schedule/enabled data
-    try:
-        with open(SITES_CONFIG_FILE) as f: scfg = json.load(f)
-    except: scfg = {}                          # sites_config.json — name/address/start_time
-    result  = []
-    for sid, t in get_templates().items():
-        cfg = all_cfg.get(sid, {'assigned_days': _DAY_NAMES, 'assigned_employees': [], 'enabled': True})
-        sc = scfg.get(sid, {})
-        if not _site_runs_on(sc, cfg, day, today): continue
+    """Sites on the crew's phone right now — includes last night's overnight stores until they're done."""
+    emp_id = session.get('employee_id')
+    result = []
+    for v in _sites_in_view():
+        sc, cfg = v['sc'], v['cfg']
         assigned = cfg.get('assigned_employees', [])
         if assigned and emp_id and emp_id not in assigned: continue
         logo = sc.get('logo', '')
         result.append({
-            'id':          sid,
-            'name':        t['name'],
-            'has_kitchen': t.get('has_kitchen', False),
+            'id':          v['sid'],
+            'name':        v['t']['name'],
+            'has_kitchen': v['t'].get('has_kitchen', False),
             'site_type':   sc.get('site_type', 'restaurant'),
             'is_adhoc':    bool(sc.get('is_adhoc')),
             'address':     sc.get('address', ''),
-            'start_time':  sc.get('start_time', ''),
+            **_shift_times(sc),
+            'shift_date':  v['shift_date'],
+            'shift_day':   v['shift_day'],
+            'carried_over': v['carried'],
             'logo_url':    f'/site-logos/{logo}' if logo else '',
         })
     return jsonify(result)
@@ -1667,7 +1748,7 @@ def api_sites_week():
                 'is_adhoc':   bool(sc.get('is_adhoc')),
                 'name':       t['name'],
                 'address':    sc.get('address', ''),
-                'start_time': sc.get('start_time', ''),
+                **_shift_times(sc),
                 'logo_url':   f'/site-logos/{logo}' if logo else '',
             })
         week[day] = sites
@@ -1683,6 +1764,14 @@ def api_checklist_session():
     return jsonify({}), 200
 
 # ── Arrival photo ─────────────────────────────────────────────────────────────
+def _valid_shift_date(value):
+    """A shift can only be tonight's or last night's — anything else falls back to today."""
+    from datetime import timedelta
+    today = sydney_now().date()
+    allowed = {today.isoformat(), (today - timedelta(days=1)).isoformat()}
+    v = _clean_date(value)
+    return v if v in allowed else today.isoformat()
+
 @app.route('/api/arrivals', methods=['POST'])
 def api_post_arrival():
     if not session.get('employee_id') and not session.get('logged_in'):
@@ -1695,6 +1784,7 @@ def api_post_arrival():
         'site_id':       request.form.get('site_id',''),
         'site_name':     get_templates().get(request.form.get('site_id',''), {}).get('name',''),
         'arrived_at':    sydney_now().isoformat(),
+        'shift_date':    _valid_shift_date(request.form.get('shift_date','')),
         'lat':           request.form.get('lat',''),
         'lng':           request.form.get('lng',''),
         'accuracy':      request.form.get('accuracy',''),
@@ -1782,19 +1872,21 @@ def api_today_map():
 
     # ── Today's arrivals ────────────────────────────────────────────────────
     all_arrivals = [a for a in load_json(ARRIVALS_FILE)
-                    if a.get('arrived_at','').startswith(today)]
+                    if a.get('arrived_at','').startswith(today) or _arrival_shift_date(a) == today]
 
     # ── Today's submitted checklists ────────────────────────────────────────
     all_checklists = [c for c in load_json(CHECKLISTS_FILE)
-                      if c.get('date','') == today and c.get('submitted_at')]
+                      if c.get('submitted_at') and (c.get('date','') == today or c['submitted_at'].startswith(today))]
 
     # ── Build completed-site entries ────────────────────────────────────────
     completed = []
     for cl in all_checklists:
         # Find matching arrival for coordinates
-        arrival = next((a for a in all_arrivals
-                        if a.get('site_id') == cl.get('site_id')
-                        and a.get('employee_id') == cl.get('employee_id')), None)
+        arrival = (next((a for a in all_arrivals if cl.get('arrival_id') and a.get('id') == cl.get('arrival_id')), None)
+                   or next((a for a in all_arrivals
+                            if a.get('site_id') == cl.get('site_id')
+                            and a.get('employee_id') == cl.get('employee_id')
+                            and _arrival_shift_date(a) == cl.get('date','')), None))
         lat = arrival.get('lat','') if arrival else ''
         lng = arrival.get('lng','') if arrival else ''
         if not lat or not lng:
@@ -1866,11 +1958,11 @@ def api_employee_today(eid):
 
     # Arrivals today for this employee
     arrivals = [a for a in load_json(ARRIVALS_FILE)
-                if a.get('employee_id') == eid and a.get('arrived_at','').startswith(today)]
+                if a.get('employee_id') == eid and (a.get('arrived_at','').startswith(today) or _arrival_shift_date(a) == today)]
 
     # Checklists today for this employee
     checklists = [c for c in load_json(CHECKLISTS_FILE)
-                  if c.get('employee_id') == eid and c.get('date','') == today]
+                  if c.get('employee_id') == eid and (c.get('date','') == today or c.get('submitted_at','').startswith(today))]
 
     # Build site activity list
     site_ids = set(a['site_id'] for a in arrivals) | set(c['site_id'] for c in checklists)
@@ -2023,7 +2115,7 @@ def api_submit_checklist():
         'id':            str(uuid.uuid4()),
         'site_id':       data.get('site_id',''),
         'site_name':     data.get('site_name',''),
-        'date':          data.get('date', sydney_now().strftime('%Y-%m-%d')),
+        'date':          _valid_shift_date(data.get('date', '')),
         'day':           data.get('day',''),
         'employee_id':   session.get('employee_id','admin'),
         'employee_name': session.get('employee_name', 'Admin'),
@@ -2234,8 +2326,9 @@ def _build_checklist_pdf(cl, hide_employee=False, include_photos=True):
         arrivals_today = [a for a in load_json(ARRIVALS_FILE)
                           if a.get('employee_id') == cl.get('employee_id','')
                           and a.get('site_id')    == cl.get('site_id','')
-                          and a.get('arrived_at','').startswith(cl.get('date',''))]
-        arrival = arrivals_today[0] if arrivals_today else None
+                          and _arrival_shift_date(a) == cl.get('date','')]
+        arrival = (next((a for a in load_json(ARRIVALS_FILE) if cl.get('arrival_id') and a.get('id') == cl.get('arrival_id')), None)
+                   or (arrivals_today[0] if arrivals_today else None))
         arr_photo_fn = arrival.get('photo','') if arrival else ''
         arr_photo_path = os.path.join(arr_dir, arr_photo_fn) if arr_photo_fn else ''
 
@@ -2674,41 +2767,29 @@ def api_upload_client_logo(cid):
 @app.route('/api/live-status')
 @login_required
 def api_live_status():
-    """TV dashboard: today's sites with employee check-in status and colour coding."""
-    from datetime import timedelta
-    now      = sydney_now()
-    today    = now.strftime('%Y-%m-%d')
-    today_abbr = now.strftime('%a').lower()  # mon, tue …
-
-    templates  = get_templates()
-    site_cfgs  = load_all_site_configs()
-    arrivals   = [a for a in load_json(ARRIVALS_FILE) if a.get('arrived_at','').startswith(today)]
+    """TV dashboard: sites on now (incl. last night's overnight stores) with check-in status."""
+    now        = sydney_now()
+    today      = now.strftime('%Y-%m-%d')
+    all_arr    = load_json(ARRIVALS_FILE)
+    all_cls    = load_json(CHECKLISTS_FILE)
     employees  = {e['id']: e for e in load_json(EMPLOYEES_FILE)}
-    checklists = [c for c in load_json(CHECKLISTS_FILE) if c.get('date','') == today]
-    # Map (employee_id, site_id) → checklist
-    cl_map = {(c.get('employee_id',''), c.get('site_id','')): c for c in checklists}
-
-    # Read start_time / address from sites_config.json
-    try:
-        with open(SITES_CONFIG_FILE) as f: scfg = json.load(f)
-    except: scfg = {}
 
     result = []
-    for sid, tmpl in templates.items():
-        cfg        = site_cfgs.get(sid, {})
-        sc         = scfg.get(sid, {})
-        # Only include today's sites (adhoc sites only on their job date)
-        if not _site_runs_on(sc, cfg, today_abbr, today):
-            continue
+    for v in _sites_in_view(now):
+        sid, sc, cfg, shift_date = v['sid'], v['sc'], v['cfg'], v['shift_date']
+        tmpl          = v['t']
+        address       = sc.get('address', '')
+        assigned_emps = cfg.get('assigned_employees', [])  # [] = all
 
-        start_time_str = sc.get('start_time', '')  # "HH:MM"
-        address        = sc.get('address', '')
-        assigned_emps  = cfg.get('assigned_employees', [])  # [] = all
+        # Arrivals + checklists for THIS shift (an overnight shift keeps its start date)
+        site_arrivals = {}
+        for a in all_arr:
+            if a.get('site_id') == sid and _arrival_shift_date(a) == shift_date:
+                site_arrivals.setdefault(a['employee_id'], a)
+        cl_map = {c.get('employee_id',''): c for c in all_cls
+                  if c.get('site_id') == sid and c.get('date','') == shift_date}
+        sched = _shift_start_dt(sc, shift_date)
 
-        # Site arrivals today
-        site_arrivals = {a['employee_id']: a for a in arrivals if a.get('site_id') == sid}
-
-        # Determine status per employee
         emp_statuses = []
         emp_pool = [e for e in employees.values()
                     if not assigned_emps or e['id'] in assigned_emps]
@@ -2720,25 +2801,17 @@ def api_live_status():
                 arrival_time = arrival.get('arrived_at','')
             else:
                 arrival_time = ''
-                if start_time_str:
-                    try:
-                        h, m   = map(int, start_time_str.split(':'))
-                        sched  = now.replace(hour=h, minute=m, second=0, microsecond=0)
-                        mins_late = (now - sched).total_seconds() / 60
-                        if mins_late < 0:        status = 'pending'   # start time not yet reached
-                        elif mins_late < 30:     status = 'yellow'
-                        elif mins_late < 60:     status = 'yellow'
-                        else:                    status = 'red'
-                    except: status = 'pending'
+                if sched:
+                    mins_late = (now - sched).total_seconds() / 60
+                    if mins_late < 0:      status = 'pending'   # start time not yet reached
+                    elif mins_late < 60:   status = 'yellow'
+                    else:                  status = 'red'
                 else:
                     status = 'pending'
 
-            photo_fn = emp.get('photo','')
+            photo_fn  = emp.get('photo','')
             arr_photo = arrival.get('photo','') if arrival else ''
-            cl_rec = cl_map.get((emp['id'], sid))
-            finish_time = cl_rec.get('submitted_at','') if cl_rec else ''
-            done_tasks  = cl_rec.get('done_tasks', 0)  if cl_rec else 0
-            total_tasks = cl_rec.get('total_tasks', 0) if cl_rec else 0
+            cl_rec    = cl_map.get(emp['id'])
             emp_statuses.append({
                 'id':            emp['id'],
                 'name':          emp['name'],
@@ -2747,9 +2820,9 @@ def api_live_status():
                 'arrival_photo': f'/arrival-photos/{arr_photo}' if arr_photo else '',
                 'checked_in':    bool(arrival),
                 'arrival_time':  arrival_time,
-                'finish_time':   finish_time,
-                'done_tasks':    done_tasks,
-                'total_tasks':   total_tasks,
+                'finish_time':   cl_rec.get('submitted_at','') if cl_rec else '',
+                'done_tasks':    cl_rec.get('done_tasks', 0)  if cl_rec else 0,
+                'total_tasks':   cl_rec.get('total_tasks', 0) if cl_rec else 0,
                 'lat':           arrival.get('lat','')  if arrival else '',
                 'lng':           arrival.get('lng','')  if arrival else '',
                 'accuracy':      arrival.get('accuracy','') if arrival else '',
@@ -2757,12 +2830,14 @@ def api_live_status():
             })
 
         result.append({
-            'id':          sid,
-            'name':        tmpl['name'],
-            'has_kitchen': tmpl.get('has_kitchen', False),
-            'start_time':  start_time_str,
-            'address':     address,
-            'employees':   emp_statuses,
+            'id':            sid,
+            'name':          tmpl['name'],
+            'has_kitchen':   tmpl.get('has_kitchen', False),
+            **_shift_times(sc),
+            'shift_date':    shift_date,
+            'carried_over':  v['carried'],
+            'address':       address,
+            'employees':     emp_statuses,
             'checkin_count': len(site_arrivals),
         })
 
@@ -2812,7 +2887,7 @@ def api_expenses_combined():
 
     labour_entries = []
     for cl in checklists:
-        raw = cl.get('submitted_at') or cl.get('date') or ''
+        raw = cl.get('date') or cl.get('submitted_at') or ''   # shift date: an overnight clean counts on the night it started
         if not raw: continue
         site_id = cl.get('site_id', '')
         lm = labour_map.get(site_id)
@@ -2907,7 +2982,7 @@ def api_export_tax():
         rev_map[sid] = {'name': sc.get('name', t.get('name', sid)), 'pv_rev': pv_rev, 'pv_lab': rate}
 
     for cl in checklists:
-        raw = cl.get('submitted_at') or cl.get('date') or ''
+        raw = cl.get('date') or cl.get('submitted_at') or ''   # shift date: an overnight clean counts on the night it started
         if not raw: continue
         d = ''
         try:
