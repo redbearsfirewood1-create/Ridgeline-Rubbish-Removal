@@ -52,7 +52,7 @@ def test_dashboard_labels_are_honest():
     html = _tpl('dashboard.html')
     assert 'Cleaning Performance (This Week)' not in html
     assert 'kpis.week_sites_cleaned' in html and 'Cleaned This Week' in html
-    assert 'd.week_sites_cleaned' in _tpl('home.html')
+    assert 'total_sites_cleaned' not in _tpl('home.html')        # Home no longer shows the all-time count
 
 
 # ── Q3: new invoice numbers ──────────────────────────────────────────────────
