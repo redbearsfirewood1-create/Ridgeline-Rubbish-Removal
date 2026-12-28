@@ -51,7 +51,8 @@ def test_client_portal_route_loads(app, seeded, route):
     assert r.status_code == 200, f'{route} -> {r.status_code}\n{r.data[:500]}'
 
 
-PUBLIC_OK = {'/', '/staff', '/checklist/login', '/client/login', '/api/employees', '/api/checklist/session'}
+PUBLIC_OK = {'/', '/staff', '/checklist/login', '/client/login', '/api/employees', '/api/checklist/session',
+             '/manifest.webmanifest', '/sw.js', '/offline'}   # phone-app files must load before login
 
 
 @pytest.mark.parametrize('route', [r for r in ADMIN_ROUTES if r not in PUBLIC_OK and r != '/checklist'])
