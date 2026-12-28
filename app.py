@@ -111,7 +111,7 @@ def save_json(path, data):
         with open(tmp, 'w') as f:
             try: fcntl.flock(f, fcntl.LOCK_EX)
             except (AttributeError, OSError): pass   # Windows dev env fallback
-            json.dump(data, f, indent=2)
+            json.dump(data, f, indent=2, default=str)
         os.replace(tmp, path)
     # Any write to site settings must invalidate the in-memory template cache immediately
     if os.path.abspath(path) == os.path.abspath(os.path.join(DATA_DIR, 'sites_config.json')):
@@ -761,6 +761,7 @@ def api_cleaning_kpis():
 
     return jsonify({
         'total_sites_cleaned':  len(checklists),
+        'week_sites_cleaned':   sum(1 for c in checklists if (c.get('date') or '') >= _this_week_dates()['mon']),
         'avg_mins_kitchen':     round(sum(durations_kitchen)    / len(durations_kitchen))    if durations_kitchen    else None,
         'avg_mins_no_kitchen':  round(sum(durations_no_kitchen) / len(durations_no_kitchen)) if durations_no_kitchen else None,
         'employees':            emp_kpis,
@@ -1315,23 +1316,11 @@ def checklist_login():
                 session['employee_id']   = emp['id']
                 session['employee_name'] = emp['name']
                 return redirect(url_for('checklist_home'))
-            # Wrong PIN — re-render login with error shown inline
-            return render_template('checklist.html',
-                templates=get_templates(),
-                today=sydney_now().strftime('%Y-%m-%d'),
-                day=_today_day_abbr(),
-                session_emp_id='',
-                session_emp_name='',
-                login_error='Wrong PIN — please try again',
-                login_emp_id=emp_id,
-            )
-    return render_template('checklist.html',
-        templates=get_templates(),
-        today=sydney_now().strftime('%Y-%m-%d'),
-        day=_today_day_abbr(),
-        session_emp_id=session.get('employee_id',''),
-        session_emp_name=session.get('employee_name','')
-    )
+            # Wrong PIN — back to the one staff sign-in screen
+            active_emps = [e for e in load_json(EMPLOYEES_FILE) if e.get('active', True)]
+            return render_template('staff_login.html', employees=active_emps,
+                                   error='Wrong PIN — please try again'), 401
+    return redirect(url_for('staff_login', **request.args))
 
 # ── Staff login (separate simple page, form-POST — no JSON/fetch) ─────────────
 @app.route('/staff', methods=['GET','POST'])
@@ -1355,9 +1344,10 @@ def staff_login():
 def checklist_home():
     emp_id   = session.get('employee_id','')
     emp_name = session.get('employee_name','')
-    # Admin can also view the checklist; unauthenticated users → staff login
-    if not emp_id and not session.get('logged_in'):
-        return redirect(url_for('staff_login'))
+    # One sign-in screen for everyone: no cleaner signed in → /staff
+    # (an admin starting a checklist picks the cleaner there too)
+    if not emp_id:
+        return redirect(url_for('staff_login', **request.args))
     return render_template('checklist.html',
         templates=get_templates(),
         today=sydney_now().strftime('%Y-%m-%d'),
@@ -3056,17 +3046,22 @@ def _load_invoices():
     except: return {}
 
 def _save_invoices(data):
-    with open(INVOICES_FILE, 'w') as f: json.dump(data, f, indent=2, default=str)
+    save_json(INVOICES_FILE, data)          # atomic write
+
+INVOICE_PREFIX = 'RPC-INV-'                 # Ridgeline Property Care
+_OLD_INVOICE_PREFIXES = ('RRR-INV-',)       # earlier invoices keep their numbers
 
 def _next_inv_number():
+    """Next number continues the existing sequence: RRR-INV-0115 → RPC-INV-0116."""
     invs = _load_invoices()
     nums = []
     for v in invs.values():
-        n = v.get('invoice_number', '')
-        if n.startswith('RRR-INV-'):
-            try: nums.append(int(n[8:]))
-            except: pass
-    return f"RRR-INV-{(max(nums) + 1 if nums else 103):04d}"
+        n = str(v.get('invoice_number', ''))
+        for pre in (INVOICE_PREFIX,) + _OLD_INVOICE_PREFIXES:
+            if n.startswith(pre):
+                try: nums.append(int(n[len(pre):]))
+                except: pass
+    return f"{INVOICE_PREFIX}{(max(nums) + 1 if nums else 103):04d}"
 
 @app.route('/invoices')
 @login_required
