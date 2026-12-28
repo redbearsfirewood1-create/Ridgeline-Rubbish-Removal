@@ -140,3 +140,19 @@ def test_roster_page(admin, anon):
     assert anon.get('/roster').status_code == 302
     html = admin.get('/roster').get_data(as_text=True)
     assert 'Weekly Roster' in html and '/api/sites' in html and 'Overnight' in html
+
+
+def test_last_nights_morning_records_do_not_count_for_tonight(clock, admin, employee, night_store):
+    """Old records dated by calendar day (a 7 am finish) must not make tonight's shift look done."""
+    c, _ = employee
+    appmod.save_json(appmod.ARRIVALS_FILE, [{'id': 'old', 'employee_id': 'x', 'site_id': night_store['id'],
+                                             'arrived_at': '2026-12-28T06:40:00+11:00'}])            # no shift_date
+    appmod.save_json(appmod.CHECKLISTS_FILE, [{'id': 'oldc', 'employee_id': 'x', 'site_id': night_store['id'],
+                                               'date': '2026-12-28', 'submitted_at': '2026-12-28T07:10:00+11:00'}])
+    clock['now'] = datetime(2026, 12, 28, 20, 0, tzinfo=appmod.SYDNEY_TZ)       # Monday 8 pm, shift starts 11:30 pm
+    t = admin.get('/api/today-summary').get_json()
+    assert (t['stores_now'], t['stores_started'], t['checked_in'], t['cleans_done']) == (1, 0, 0, 0)
+    assert t['next_start'] == '23:30'
+    live = admin.get('/api/live-status').get_json()
+    site = next(s for s in live['sites'] if s['id'] == night_store['id'])
+    assert site['checkin_count'] == 0
