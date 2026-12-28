@@ -284,9 +284,11 @@ async function loadToday() {
   try {
     const t = await fetch('/api/today-summary').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
     document.getElementById('tStores').textContent = t.stores_now;
-    document.getElementById('tStoresSub').textContent = t.stores_now ? `${t.stores_started} started` : 'None scheduled';
-    document.getElementById('tChecked').textContent = `${t.checked_in}/${t.stores_started}`;
-    document.getElementById('tCheckedSub').textContent = t.not_checked_in ? `${t.not_checked_in} not checked in` : 'All good';
+    document.getElementById('tStoresSub').textContent = t.stores_now ? (t.stores_started ? `${t.stores_started} started` : 'Not started yet') : 'None scheduled';
+    const fmt12 = hm => { if (!hm) return ''; const [h, m] = hm.split(':').map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'pm' : 'am'}`; };
+    document.getElementById('tChecked').textContent = `${t.checked_in}/${t.stores_now}`;
+    document.getElementById('tCheckedSub').textContent = t.not_checked_in ? `${t.not_checked_in} late`
+      : (t.stores_started < t.stores_now && t.next_start ? `Next starts ${fmt12(t.next_start)}` : 'All good');
     document.getElementById('tCheckCard').classList.toggle('alert', t.not_checked_in > 0);
     document.getElementById('tDone').textContent = `${t.cleans_done}/${t.stores_now}`;
     document.getElementById('tDoneSub').textContent = t.short_cleans_week ? `⚠ ${t.short_cleans_week} short clean${t.short_cleans_week > 1 ? 's' : ''} this week` : 'No short cleans';
