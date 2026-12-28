@@ -1,0 +1,75 @@
+:root{ --brand:#3d8b3d; --brand-hover:#48a048; --brand-soft:rgba(61,139,61,.45); --brand-icon:#6cc46c; }
+/* ════════════════════════════════════════════════════════════════════════
+   Shared look — loaded last on every page (via _pwa.html), so it evens out
+   fonts, headers, text contrast and buttons without touching page logic.
+   Brand colours are set at the top; everything else is identical in both apps.
+   ════════════════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#0f0f0f; --panel:#161616; --panel-2:#1c1c1c; --line:#262626;
+  --text:#f2f2f2; --muted:#a6a6a6; --faint:#8a8a8a;
+  --ok:#4caf50; --warn:#ffb74d; --bad:#ff7a70; --info:#7cc8ff;
+  --radius:12px;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+
+/* Phone-native font everywhere (San Francisco on iPhone, Roboto on Android, Segoe on Windows) */
+html body, body input, body select, body textarea, body button { font-family: var(--font); }
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+
+/* One header style: dark bar, thin brand line, white title */
+.topbar, .top-bar, .header, .home-header {
+  background: #131313 !important;
+  border-bottom: 1px solid var(--line) !important;
+  box-shadow: inset 0 -2px 0 var(--brand-soft), 0 2px 10px rgba(0,0,0,.35) !important;
+}
+.topbar-name, .top-bar-title, .app-name, .brand-name, .header h1, .header-logo h1, .topbar h1, .top-bar h1 {
+  color: var(--text) !important; letter-spacing: .1px;
+}
+.header-logo p, .app-sub, .brand-sub, .header-left p { color: var(--muted) !important; }
+
+/* Back / nav links in headers read as one family */
+.btn-back, a.back, .back-link {
+  border-radius: 10px !important; font-weight: 700 !important;
+}
+
+/* Readable secondary text: no more dark-grey-on-black */
+.section-sub, .page-sub, .hero-sub, .tile-sub, .tile-desc, .stat-lbl, .kpi-lbl, .perf-lbl,
+.sum-sub, .sum-label, .card-sub, .today-sub, .input-label, .drawer-stat-label, .cust-phone,
+.date-cell, .order-date, .muted, .empty, .empty-state, .no-jobs, .count-label, .sort-label {
+  color: var(--muted) !important;
+}
+
+/* Buttons: one shape, one weight; primary = brand colour */
+button, .btn, a.btn, .btn-sm, .btn-new, .a, .tidy-btn, .btn-save-site {
+  border-radius: 10px; font-weight: 700; font-family: var(--font);
+}
+.btn-primary, .btn-new, .btn-login, .btn-save-site, .btn-green {
+  background: var(--brand) !important; border-color: var(--brand) !important; color: #fff !important;
+}
+.btn-primary:hover, .btn-new:hover, .btn-login:hover, .btn-save-site:hover, .btn-green:hover {
+  background: var(--brand-hover) !important;
+}
+
+/* Cards and tiles share one corner radius */
+.tile, .card, .today-card, .stat, .kpi, .sum-card, .perf-card, .site-card, .cl-card, .emp-kpi-card {
+  border-radius: var(--radius);
+}
+
+/* Keyboard focus is always visible */
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* Line icons (used on home tiles) */
+.ico { width: 30px; height: 30px; stroke: var(--brand-icon); fill: none; stroke-width: 1.8;
+       stroke-linecap: round; stroke-linejoin: round; display: inline-block; vertical-align: middle; }
+.tile-icon .ico, .tile-icon > svg { width: 32px; height: 32px; }
+.tile.tile-sm .ico { width: 22px; height: 22px; }
+
+/* Shared top menu (Red Bears) */
+.nav-links { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.nav-link { color: #cfcfcf !important; text-decoration: none; font-size: 13px; font-weight: 700;
+            padding: 7px 11px; border-radius: 8px; white-space: nowrap; }
+.nav-link:hover { background: var(--panel-2); color: #fff !important; }
+.nav-link.active { background: var(--brand-soft); color: #fff !important; }
+
+/* Ridgeline header mark (trimmed logo, transparent) */
+.topbar-logo img[src*="logo-mark"], .topbar img[src*="logo-mark"] { height: 34px !important; width: auto; background: none; }
