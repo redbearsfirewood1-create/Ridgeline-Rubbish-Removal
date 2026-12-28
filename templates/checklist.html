@@ -280,7 +280,7 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 
 <div class="topbar">
   <img src="/static/logo.png" alt="Ridgeline" onerror="this.style.display='none'">
-  <div class="topbar-name" id="topbarName">Ridgeline Cleaning</div>
+  <div class="topbar-name" id="topbarName">Ridgeline Property Care</div>
   <button class="btn-top" id="btnTopAction" onclick="topAction()">Log In</button>
 </div>
 
@@ -1121,6 +1121,8 @@ function stopLocationPing() {
 
 function doSignOut() {
   stopLocationPing();
+  location.href = '/checklist/logout';   // back to the one staff sign-in screen
+  return;
   fetch('/checklist/logout');
   currentEmployee = null; currentSite = null; currentTemplate = null;
   currentArrivalId = null;
@@ -1129,7 +1131,7 @@ function doSignOut() {
   document.getElementById('loginErr').textContent = '';
   document.getElementById('empSelect').value = '';
   document.getElementById('btnTopAction').textContent = 'Log In';
-  document.getElementById('topbarName').textContent = 'Ridgeline Cleaning';
+  document.getElementById('topbarName').textContent = 'Ridgeline Property Care';
   _resetArrivalUI();
   showPhase('phaseLogin');
 }

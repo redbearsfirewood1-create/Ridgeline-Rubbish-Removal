@@ -303,7 +303,7 @@ Promise.all([
   document.getElementById('sRevenue').textContent = '$' + ((s.month_revenue||0)/1).toLocaleString('en-AU',{maximumFractionDigits:0});
 
   // Cleaning KPIs
-  document.getElementById('kTotal').textContent = d.total_sites_cleaned ?? 0;
+  document.getElementById('kTotal').textContent = d.week_sites_cleaned ?? 0;
   const kEl = document.getElementById('kKitchen');
   kEl.textContent = fmtMins(d.avg_mins_kitchen);
   if (d.avg_mins_kitchen != null) document.getElementById('kKitchenU').style.display='';

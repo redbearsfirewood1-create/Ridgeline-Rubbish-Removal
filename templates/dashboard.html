@@ -135,11 +135,11 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
   </div>
 
   <!-- ── Cleaning KPIs ───────────────────────────────── -->
-  <div class="section-title">🧹 Cleaning Performance (This Week)</div>
+  <div class="section-title">🧹 Cleaning Performance</div>
   <div class="perf-row">
-    <div class="perf-card"><div class="perf-num" id="kTotal">—</div><div class="perf-lbl">Sites Cleaned</div></div>
-    <div class="perf-card"><div class="perf-num" id="kKitchen">—</div><div class="perf-lbl" id="kKitchenU" style="display:none;font-size:9px;color:#3d8b3d;">avg mins</div><div class="perf-lbl">With Kitchen</div></div>
-    <div class="perf-card"><div class="perf-num" id="kNoKitchen">—</div><div class="perf-lbl" id="kNoKitchenU" style="display:none;font-size:9px;color:#3d8b3d;">avg mins</div><div class="perf-lbl">No Kitchen</div></div>
+    <div class="perf-card"><div class="perf-num" id="kTotal">—</div><div class="perf-lbl">Cleaned This Week</div></div>
+    <div class="perf-card"><div class="perf-num" id="kKitchen">—</div><div class="perf-lbl" id="kKitchenU" style="display:none;font-size:9px;color:#3d8b3d;">avg mins</div><div class="perf-lbl">With Kitchen · all time</div></div>
+    <div class="perf-card"><div class="perf-num" id="kNoKitchen">—</div><div class="perf-lbl" id="kNoKitchenU" style="display:none;font-size:9px;color:#3d8b3d;">avg mins</div><div class="perf-lbl">No Kitchen · all time</div></div>
   </div>
 
   <!-- ── Employee Performance ────────────────────────── -->
@@ -149,8 +149,10 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
   </div>
 
   <!-- ── Recent Quotes ───────────────────────────────── -->
-  <div class="section-title">Recent Quotes</div>
+  <div id="recentWrap" style="display:none">
+  <div class="section-title">Recent Rubbish Removal Quotes</div>
   <div class="card" id="recentList"><div class="rl-loading"><div class="rl-ring-sm"></div>Loading…</div></div>
+  </div>
 
 </div>
 
@@ -235,7 +237,7 @@ async function load() {
   wProfitEl.style.color = (rev.week_actual_profit||0) >= 0 ? '#4caf50' : '#ef5350';
 
   // ── Cleaning KPIs ────────────────────────────────────────────────────────
-  document.getElementById('kTotal').textContent = kpis.total_sites_cleaned ?? 0;
+  document.getElementById('kTotal').textContent = kpis.week_sites_cleaned ?? 0;
 
   const kK = document.getElementById('kKitchen');
   kK.textContent = fmtMins(kpis.avg_mins_kitchen);
@@ -267,6 +269,7 @@ async function load() {
 
   // ── Recent Quotes ────────────────────────────────────────────────────────
   const recent = quotes.slice(0,8);
+  document.getElementById('recentWrap').style.display = recent.length ? '' : 'none';   // hidden when there are no quotes
   document.getElementById('recentList').innerHTML = recent.length
     ? recent.map(q => {
         const sCls = q.status==='accepted'?'s-accepted':q.status==='done'?'s-done':'s-pending';
