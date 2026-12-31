@@ -183,6 +183,23 @@ def client_required(f):
         return f(*args, **kwargs)
     return decorated
 
+# ── iPhone / Desktop view (chosen with the two sign-in buttons, remembered per device) ──
+VIEW_MODES = ('iphone', 'desktop')
+
+def _with_view(resp, mode):
+    """Remember the chosen layout on this device for a year. Anything else is ignored."""
+    if mode in VIEW_MODES:
+        resp.set_cookie('view', mode, max_age=60 * 60 * 24 * 365, samesite='Lax',
+                        httponly=True, secure=bool(os.environ.get('RENDER')))
+    return resp
+
+@app.route('/view/<mode>')
+def switch_view(mode):
+    nxt = request.args.get('next', '')
+    if not nxt.startswith('/') or nxt.startswith('//') or '\\' in nxt:
+        nxt = url_for('home')
+    return _with_view(redirect(nxt), mode)
+
 # ── Routes ────────────────────────────────────────────────────────────────────
 @app.route('/', methods=['GET','POST'])
 def login():
@@ -194,7 +211,7 @@ def login():
            and request.form.get('password','') == PASSWORD:
             session.permanent = True
             session['logged_in'] = True
-            return redirect(url_for('home'))
+            return _with_view(redirect(url_for('home')), request.form.get('view', ''))
         error = 'Invalid username or password'
     return render_template('login.html', error=error)
 
@@ -2812,6 +2829,9 @@ def api_upload_client_logo(cid):
 @login_required
 def api_live_status():
     """TV dashboard: sites on now (incl. last night's overnight stores) with check-in status."""
+    return jsonify(_live_status_payload())
+
+def _live_status_payload():
     now        = sydney_now()
     today      = now.strftime('%Y-%m-%d')
     all_arr    = load_json(ARRIVALS_FILE)
@@ -2885,7 +2905,106 @@ def api_live_status():
             'checkin_count': len(site_arrivals),
         })
 
-    return jsonify({'sites': result, 'now': now.strftime('%H:%M'), 'date': today})
+    return {'sites': result, 'now': now.strftime('%H:%M'), 'date': today}
+
+# ── Live map: every site on tonight, where it is and how it's going ──────────
+GEOCACHE_FILE = os.path.join(DATA_DIR, 'geocache.json')
+_geo_lock     = threading.Lock()
+_geo_queue    = []          # addresses waiting to be looked up (background, 1 per second)
+_geo_worker   = None
+
+def _geocache():
+    try:
+        with open(GEOCACHE_FILE) as f: return json.load(f)
+    except Exception: return {}
+
+def _geocode_lookup(address):
+    """One OpenStreetMap lookup. Returns {'lat','lng'} or None. Never raises."""
+    import urllib.request, urllib.parse
+    q = urllib.parse.urlencode({'q': address, 'format': 'json', 'limit': 1, 'countrycodes': 'au'})
+    req = urllib.request.Request(f'https://nominatim.openstreetmap.org/search?{q}',
+                                 headers={'User-Agent': 'Ridgeline-Property-Care/1.0 (live map)'})
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            res = json.loads(r.read().decode())
+        return {'lat': float(res[0]['lat']), 'lng': float(res[0]['lon'])} if res else None
+    except Exception:
+        return None
+
+def _geo_run():
+    import time
+    global _geo_worker
+    while True:
+        with _geo_lock:
+            if not _geo_queue:
+                _geo_worker = None
+                return
+            addr = _geo_queue.pop(0)
+        pt = _geocode_lookup(addr)
+        with _geo_lock:
+            cache = _geocache()
+            cache[addr] = pt          # None = looked up, not found (don't keep asking)
+            save_json(GEOCACHE_FILE, cache)
+        time.sleep(1.1)               # OpenStreetMap's fair-use limit
+
+def _site_point(address):
+    """Cached map position for an address; unknown ones are looked up in the background."""
+    global _geo_worker
+    address = (address or '').strip()
+    if not address:
+        return None
+    cache = _geocache()
+    if address in cache:
+        return cache[address]
+    if app.config.get('TESTING'):
+        return None
+    with _geo_lock:
+        if address not in _geo_queue:
+            _geo_queue.append(address)
+        if _geo_worker is None:
+            _geo_worker = threading.Thread(target=_geo_run, daemon=True)
+            _geo_worker.start()
+    return None
+
+def _site_state(site):
+    emps = site.get('employees', [])
+    if any(e.get('finish_time') for e in emps):           return 'done'
+    if site.get('checkin_count'):                          return 'on_site'
+    sts = {e.get('status') for e in emps}
+    if 'red' in sts:                                       return 'late'
+    if 'yellow' in sts:                                    return 'due'
+    return 'upcoming'
+
+@app.route('/live')
+@login_required
+def live_map_page():
+    return render_template('live.html')
+
+@app.route('/api/live-map')
+@login_required
+def api_live_map():
+    data  = _live_status_payload()
+    sites = []
+    for s in data['sites']:
+        pt = _site_point(s.get('address'))
+        if not pt:                                 # fall back to where the cleaner checked in
+            e = next((e for e in s['employees'] if e.get('lat') and e.get('lng')), None)
+            try:    pt = {'lat': float(e['lat']), 'lng': float(e['lng'])} if e else None
+            except (TypeError, ValueError): pt = None
+        crew = [e for e in s['employees'] if e.get('checked_in')]
+        sites.append({
+            'id': s['id'], 'name': s['name'], 'address': s.get('address', ''),
+            'start_time': s.get('start_time', ''), 'finish_time': s.get('finish_time', ''),
+            'overnight': bool(s.get('overnight')), 'carried_over': s.get('carried_over', False),
+            'state': _site_state(s), 'lat': pt['lat'] if pt else None, 'lng': pt['lng'] if pt else None,
+            'crew': [{'name': e['name'], 'arrived': e.get('arrival_time', ''), 'finished': e.get('finish_time', ''),
+                      'done_tasks': e.get('done_tasks', 0), 'total_tasks': e.get('total_tasks', 0)} for e in crew],
+        })
+    order = {'late': 0, 'due': 1, 'on_site': 2, 'upcoming': 3, 'done': 4}
+    sites.sort(key=lambda x: (order[x['state']], x['start_time'] or '99'))
+    counts = {k: sum(1 for x in sites if x['state'] == k) for k in order}
+    return jsonify({'sites': sites, 'counts': counts, 'now': data['now'], 'date': data['date'],
+                    'unmapped': sum(1 for x in sites if x['lat'] is None)})
 
 @app.route('/api/sites-with-clients')
 @employee_or_admin_required
