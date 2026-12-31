@@ -5,42 +5,109 @@
 <title>Roster — Ridgeline</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
+:root{--m:#ffb74d;--d:#4fc3f7;--n:#a593ff;--g:#3d8b3d;--warn:#ffb74d;--line:#1f1f1f}
 body{background:#0d0d0d;color:#f0f0f0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
-.topbar{background:#111;border-bottom:1px solid #1e3a1e;padding:10px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.topbar{background:#111;border-bottom:1px solid #1e3a1e;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .topbar-left{display:flex;align-items:center;gap:14px}
 .topbar-logo{display:flex;align-items:center;line-height:0}
-.topbar-logo img{height:44px;object-fit:contain}
+.topbar-logo img{height:40px;object-fit:contain}
 .back{color:#3d8b3d;text-decoration:none;font-size:14px;font-weight:600}
 h1{font-size:18px;font-weight:800}
-.btn{background:#1a1a1a;border:1px solid #2e2e2e;color:#ddd;padding:9px 14px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;font-family:inherit}
+.btn{background:#1a1a1a;border:1px solid #2e2e2e;color:#ddd;padding:8px 13px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;font-family:inherit;white-space:nowrap}
+.btn:disabled{opacity:.4;cursor:default}
 .btn-green{background:#3d8b3d;border-color:#3d8b3d;color:#fff}
-.container{max-width:1200px;margin:0 auto;padding:22px 16px}
-.lead{font-size:14px;color:#b0b0b0;margin-bottom:14px}
-.scroll{overflow-x:auto;border:1px solid #1e1e1e;border-radius:12px}
-table{border-collapse:collapse;width:100%;min-width:860px}
-th,td{border-bottom:1px solid #1b1b1b;border-right:1px solid #1b1b1b;padding:10px;vertical-align:top;text-align:left}
+.btn-warn{border-color:#6a4a14;color:#ffcf87}
+.container{max-width:1280px;margin:0 auto;padding:18px 16px 40px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.seg{display:inline-flex;background:#151515;border:1px solid #262626;border-radius:10px;padding:3px}
+.seg button{background:none;border:0;color:#bbb;font-weight:800;font-size:13px;padding:7px 14px;border-radius:8px;cursor:pointer;font-family:inherit}
+.seg button.on{background:var(--g);color:#fff}
+.nav{display:flex;align-items:center;gap:6px}
+.range{font-weight:800;font-size:15px;min-width:180px;text-align:center}
+select{background:#151515;border:1px solid #2e2e2e;color:#eee;border-radius:10px;padding:8px 10px;font-size:13px;font-family:inherit}
+.lead{font-size:13px;color:#a8a8a8;margin-bottom:12px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0 0;font-size:12px;color:#b0b0b0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0}
+.dot.morning{background:var(--m)}.dot.day{background:var(--d)}.dot.night{background:var(--n)}.dot.none{background:#666}
+/* week table */
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:900px}
+th,td{border-bottom:1px solid #1b1b1b;border-right:1px solid #1b1b1b;padding:8px;vertical-align:top;text-align:left}
 th{background:#121212;font-size:12px;color:#b0b0b0;text-transform:uppercase;letter-spacing:.5px;position:sticky;top:0}
 th.today{color:#7ee07e}
-td.store{min-width:190px;background:#111}
-.store-name{font-weight:800;font-size:14px}
-.store-addr{font-size:12px;color:#9a9a9a;margin-top:2px}
-.cell{background:#162616;border:1px solid #234a23;border-radius:8px;padding:7px 8px;font-size:12px}
-.cell.night{background:#151a2e;border-color:#2a3560}
-.cell.once{background:#2a1f0a;border-color:#4a3510}
-.cell-time{font-weight:800;color:#e8e8e8}
-.cell-crew{color:#b9b9b9;margin-top:3px;line-height:1.35}
-.cell-crew.none{color:#ffb74d}
+td.store{min-width:180px;background:#111}
+.store-name{font-weight:800;font-size:14px}.store-addr{font-size:12px;color:#9a9a9a;margin-top:2px}
 td.today-col{background:#0f170f}
-.off{color:#3a3a3a;font-size:12px}
-.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:#b0b0b0}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
-@media print{
-  body{background:#fff;color:#000}.topbar .btn,.back{display:none}
-  .topbar{background:#fff;border:none}.scroll{border:none}
-  th{background:#eee;color:#000}td.store{background:#fff}
-  .cell,.cell.night,.cell.once{background:#fff;border-color:#999}.cell-time,.cell-crew{color:#000}
-}
+td.slot{cursor:pointer;min-width:110px}
+td.slot:hover{background:#141c14}
+.add{color:#3a3a3a;font-size:12px}
+td.slot:hover .add{color:#7ee07e}
+/* shift card */
+.card{border:1px solid #2a2a2a;border-left:3px solid #666;background:#161616;border-radius:8px;padding:6px 7px;font-size:12px;cursor:pointer}
+.card.morning{border-left-color:var(--m)}.card.day{border-left-color:var(--d)}.card.night{border-left-color:var(--n)}
+.card.clash{border-color:#6a4a14;background:#1f1a10}
+.card.off{opacity:.55;border-style:dashed;border-left-color:#777}
+.card-t{font-weight:800;color:#e8e8e8;display:flex;gap:6px;align-items:center;justify-content:space-between}
+.card-crew{color:#c4c4c4;margin-top:3px;line-height:1.4}
+.card-crew .w{color:var(--warn)}
+.card-crew .open{color:#9a9a9a;font-style:italic}
+.chg{font-size:11px;font-weight:900;color:#7ee07e;border:1px solid #2f5f2f;border-radius:4px;padding:0 3px;letter-spacing:.3px}
+.seen{color:#7ee07e;font-size:11px}.unseen{color:#8a8a8a;font-size:11px}
+/* month grid */
+.dow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:6px}
+.dow div{font-size:11px;font-weight:800;color:#8a8a8a;text-transform:uppercase;text-align:center}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.mday{background:#131313;border:1px solid var(--line);border-radius:10px;min-height:118px;padding:6px;display:flex;flex-direction:column;gap:4px}
+.mday.out{opacity:.35}.mday.past{opacity:.55}.mday.today{border-color:var(--g)}
+.mday-h{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:#cfcfcf}
+.mday-h button{background:none;border:0;color:#777;font-size:16px;cursor:pointer;line-height:1;padding:0 2px}
+.mday-h button:hover{color:#7ee07e}
+.chip{border:1px solid #262626;border-left:3px solid #666;background:#181818;border-radius:6px;padding:3px 5px;font-size:11px;cursor:pointer;line-height:1.3;overflow:hidden}
+.chip.morning{border-left-color:var(--m)}.chip.day{border-left-color:var(--d)}.chip.night{border-left-color:var(--n)}
+.chip.clash{border-color:#6a4a14;background:#1f1a10}
+.chip.off{opacity:.5;border-style:dashed}
+.chip b{font-weight:800;color:#eee}
+.chip .c{color:#aaa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.more{font-size:11px;color:#8a8a8a;cursor:pointer}
+/* editor */
+.bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;display:none}
+.bg.show{display:block}
+.ed{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,94vw);max-height:92vh;overflow:auto;background:#141414;border:1px solid #2e2e2e;border-radius:16px;padding:18px;z-index:301;display:none}
+.ed.show{display:block}
+.ed h2{font-size:18px;font-weight:900}
+.ed .sub{font-size:13px;color:#a8a8a8;margin-top:3px}
+.ed .from{font-size:12px;margin-top:8px;color:#9a9a9a}
+.lbl{font-size:11px;font-weight:800;color:#9a9a9a;text-transform:uppercase;letter-spacing:.5px;margin:14px 0 6px}
+.mode{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mode button{background:#1a1a1a;border:1px solid #2e2e2e;color:#ccc;border-radius:9px;padding:8px 6px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}
+.mode button.on{border-color:var(--g);background:#1b2a1b;color:#fff}
+.who{display:flex;flex-direction:column;gap:5px;max-height:300px;overflow:auto}
+.who label{display:flex;align-items:center;gap:10px;background:#1a1a1a;border:1px solid #262626;border-radius:10px;padding:8px 10px;cursor:pointer}
+.who label.on{border-color:#2f5f2f;background:#172417}
+.who label.on.w{border-color:#6a4a14;background:#211b10}
+.who input{width:18px;height:18px;accent-color:var(--g)}
+.who .nm{font-weight:800;font-size:14px;flex:1}
+.who .av{font-size:11px;font-weight:800;white-space:nowrap}
+.av.ok{color:#7ee07e}.av.no{color:var(--warn)}.av.na{color:#8a8a8a}
+.ics{display:inline-flex;gap:3px}
+.warnbox{background:#211b10;border:1px solid #6a4a14;color:#ffd79a;border-radius:10px;padding:9px 11px;font-size:13px;margin-top:10px;display:none}
+.notify{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#ddd}
+.notify label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.notify input{width:17px;height:17px;accent-color:var(--g)}
+.notify .muted{color:#8a8a8a;font-size:11px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;justify-content:space-between}
+.acts .r{display:flex;gap:8px;margin-left:auto}
+.done{display:none}
+.done.show{display:block}
+.res{background:#172417;border:1px solid #2f5f2f;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:10px;line-height:1.5}
+.res.warn{background:#211b10;border-color:#6a4a14;color:#ffd79a}
+.smsbtn{display:inline-block;margin:6px 6px 0 0}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1e3a1e;color:#cfe9cf;border:1px solid #2f5f2f;padding:10px 16px;border-radius:12px;font-weight:700;font-size:13px;z-index:400;display:none}
+.toast.err{background:#3a1414;color:#ffb3ab;border-color:#6a2020}
+@media(max-width:760px){.month{gap:3px}.mday{min-height:84px;padding:4px}.chip .c{display:none}.range{min-width:0}}
+@media print{body{background:#fff;color:#000}.topbar .btn,.back,.bar .nav,.seg,select{display:none}.topbar{background:#fff;border:none}
+  th{background:#eee;color:#000}td.store{background:#fff}.card,.chip,.mday{background:#fff !important;color:#000}.card-t,.card-crew,.chip b,.chip .c{color:#000}}
 </style>
 {% include '_pwa.html' %}
 </head>
@@ -50,60 +117,279 @@ td.today-col{background:#0f170f}
   <div class="topbar-left">
     <a href="/home" class="topbar-logo"><img src="/static/logo-mark.png" alt="Ridgeline" onerror="this.style.display='none'"></a>
     <a href="/home" class="back">← Home</a>
-    <h1>🗓️ Weekly Roster</h1>
+    <h1>Roster</h1>
   </div>
-  <div style="display:flex;gap:8px">
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn" href="/availability">Availability</a>
     <button class="btn" onclick="window.print()">Print</button>
-    <a class="btn btn-green" href="/sites">Edit sites</a>
+    <a class="btn btn-green" href="/sites">Weekly patterns</a>
   </div>
 </div>
 <div class="container">
-  <div class="lead" id="lead">Who cleans which store each night. Overnight shifts sit on the night they start.</div>
-  <div class="scroll"><table id="roster"></table></div>
+  <div class="bar">
+    <div class="seg" role="tablist"><button id="vWeek" class="on">Week</button><button id="vMonth">Month</button></div>
+    <div class="nav"><button class="btn" id="prev">‹</button><div class="range" id="range">—</div><button class="btn" id="next">›</button><button class="btn" id="today">Today</button></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <select id="fSite" aria-label="Site"><option value="">All sites</option></select>
+      <select id="fEmp" aria-label="Cleaner"><option value="">All cleaners</option></select>
+    </div>
+  </div>
+  <div class="lead" id="lead">Click any shift to change who's on for that date. Weekly patterns stay as the default.</div>
+  <div id="view"></div>
   <div class="legend">
-    <span><i class="sw" style="background:#162616;border:1px solid #234a23"></i>Day or evening shift</span>
-    <span><i class="sw" style="background:#151a2e;border:1px solid #2a3560"></i>🌙 Overnight (finishes next morning)</span>
-    <span><i class="sw" style="background:#2a1f0a;border:1px solid #4a3510"></i>Once-off job this week</span>
+    <span><i class="dot morning"></i>Morning shift</span><span><i class="dot day"></i>Day shift</span><span><i class="dot night"></i>Night shift</span>
+    <span><span class="chg">CHANGED</span> Different from the weekly pattern</span>
+    <span style="color:var(--warn)">⚠ Not marked available</span>
+    <span><span class="seen">✓</span> Seen by cleaner · <span class="unseen">•</span> Not seen yet</span>
   </div>
 </div>
+
+<div class="bg" id="bg"></div>
+<div class="ed" id="ed" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+  <div id="edForm">
+    <h2 id="edTitle">—</h2>
+    <div class="sub" id="edSub">—</div>
+    <div class="from" id="edFrom"></div>
+    <div class="lbl">Who's on</div>
+    <div class="mode" id="mode">
+      <button data-m="pick">Choose cleaners</button><button data-m="any">Any staff</button><button data-m="none">No staff needed</button>
+    </div>
+    <div class="who" id="who" style="margin-top:8px"></div>
+    <div class="warnbox" id="warn"></div>
+    <div class="lbl">Tell cleaners who are added or taken off</div>
+    <div class="notify">
+      <label><input type="checkbox" checked disabled> In the app</label>
+      <label><input type="checkbox" id="nEmail"> Email <span class="muted" id="nEmailNote"></span></label>
+      <label><input type="checkbox" id="nSms"> Text <span class="muted" id="nSmsNote"></span></label>
+    </div>
+    <div class="acts">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="bOff">Not running this date</button>
+        <button class="btn" id="bReset">Back to weekly pattern</button>
+      </div>
+      <div class="r"><button class="btn" id="bCancel">Cancel</button><button class="btn btn-green" id="bSave">Save</button></div>
+    </div>
+  </div>
+  <div class="done" id="edDone">
+    <h2>Saved</h2>
+    <div id="doneBody"></div>
+    <div class="acts"><div class="r"><button class="btn btn-green" id="bDone">Done</button></div></div>
+  </div>
+</div>
+<div class="ed" id="pick" role="dialog" aria-modal="true"><h2 id="pickTitle">Add a site</h2>
+  <div class="sub">Runs on this date only. The weekly pattern doesn't change.</div>
+  <div id="pickList" style="display:flex;flex-direction:column;gap:6px;margin-top:12px"></div>
+  <div class="acts"><div class="r"><button class="btn" onclick="document.getElementById('pick').classList.remove('show');document.getElementById('bg').classList.remove('show')">Cancel</button></div></div>
+</div>
+<div class="toast" id="toast"></div>
+
 <script>
-const DAYS = ['mon','tue','wed','thu','fri','sat','sun'];
-const DAY_LABEL = {mon:'Mon',tue:'Tue',wed:'Wed',thu:'Thu',fri:'Fri',sat:'Sat',sun:'Sun'};
+const BANDS = {morning:'Morning', day:'Day', night:'Night'};
+const ICON = {morning:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffb74d" stroke-width="2.2" stroke-linecap="round"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v4"/></svg>',
+              day:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4fc3f7" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+              night:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a593ff" stroke-width="2.2" stroke-linecap="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>'};
+const q = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function fmt12(t) { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'pm' : 'am'}`; }
-function weekDates() {
-  const now = new Date(), mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-  return Object.fromEntries(DAYS.map((d, i) => { const x = new Date(mon); x.setDate(mon.getDate() + i);
-    return [d, `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`]; }));
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const fmt12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${(h % 12) || 12}:${String(m).padStart(2,'0')}${h >= 12 ? 'pm' : 'am'}`; };
+const dayLong = k => new Date(k + 'T00:00:00').toLocaleDateString('en-AU', {weekday: 'long', day: 'numeric', month: 'long'});
+function toast(m, err){ const t = q('#toast'); t.textContent = m; t.className = 'toast' + (err ? ' err' : ''); t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2200); }
+
+let mode = localStorage.getItem('rosterView') || 'week';
+let anchor = null, D = null, ed = null;
+const PREF = JSON.parse(localStorage.getItem('rosterNotify') || '{"email":false,"sms":false}');
+
+function rangeFor(){
+  const a = new Date(anchor);
+  if (mode === 'week') { const mon = addDays(a, -((a.getDay() + 6) % 7)); return [mon, addDays(mon, 6)]; }
+  const first = new Date(a.getFullYear(), a.getMonth(), 1), last = new Date(a.getFullYear(), a.getMonth() + 1, 0);
+  return [addDays(first, -((first.getDay() + 6) % 7)), addDays(last, (7 - last.getDay()) % 7)];
 }
-
-async function load() {
-  const [sites, emps] = await Promise.all([fetch('/api/sites').then(r => r.json()), fetch('/api/employees').then(r => r.json())]);
-  const names = Object.fromEntries(emps.map(e => [e.id, e.name]));
-  const dates = weekDates();
-  const todayKey = DAYS[(new Date().getDay() + 6) % 7];
-  const active = sites.filter(s => s.enabled !== false && (!s.is_adhoc || Object.values(dates).includes(s.adhoc_date)));
-  active.sort((a, b) => (a.start_time || '99').localeCompare(b.start_time || '99') || a.name.localeCompare(b.name));
-  document.getElementById('lead').textContent =
-    `${active.length} store${active.length === 1 ? '' : 's'} this week · week of ${new Date(dates.mon + 'T00:00').toLocaleDateString('en-AU', {day: 'numeric', month: 'long'})}. Overnight shifts sit on the night they start.`;
-
-  const head = `<tr><th>Store</th>${DAYS.map(d => `<th class="${d === todayKey ? 'today' : ''}">${DAY_LABEL[d]} ${dates[d].slice(8)}</th>`).join('')}</tr>`;
-  const rows = active.map(s => {
-    const days = s.is_adhoc ? DAYS.filter(d => dates[d] === s.adhoc_date) : (s.assigned_days || DAYS);
-    const crewIds = s.assigned_employees || [];
-    const crew = !crewIds.length ? 'All staff' : crewIds.includes('none') ? 'No staff needed'
-               : crewIds.map(id => names[id]).filter(Boolean).join(', ') || 'All staff';
-    const time = s.start_time ? fmt12(s.start_time) + (s.finish_time ? ' – ' + fmt12(s.finish_time) : '') : 'No time set';
-    const cls = s.is_adhoc ? 'once' : (s.overnight ? 'night' : '');
-    const cells = DAYS.map(d => `<td class="${d === todayKey ? 'today-col' : ''}">${days.includes(d)
-      ? `<div class="cell ${cls}"><div class="cell-time">${s.overnight ? '🌙 ' : ''}${esc(time)}</div>
-           <div class="cell-crew ${crewIds.length ? '' : 'none'}">${esc(crew)}</div></div>`
-      : '<span class="off">—</span>'}</td>`).join('');
-    return `<tr><td class="store"><div class="store-name">${esc(s.name)}</div><div class="store-addr">${esc(s.address || '')}</div></td>${cells}</tr>`;
+async function load(){
+  const [a, b] = rangeFor();
+  const r = await fetch(`/api/roster?from=${iso(a)}&to=${iso(b)}`, {cache: 'no-store'});
+  if (!r.ok) { toast('Could not load the roster', true); return; }
+  D = await r.json();
+  D.siteById = Object.fromEntries(D.sites.map(s => [s.id, s]));
+  D.empById = Object.fromEntries(D.employees.map(e => [e.id, e]));
+  fillFilters(); render();
+}
+function fillFilters(){
+  const fs = q('#fSite'), fe = q('#fEmp'), vs = fs.value, ve = fe.value;
+  fs.innerHTML = '<option value="">All sites</option>' + D.sites.filter(s => s.enabled !== false).sort((a, b) => a.name.localeCompare(b.name)).map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  fe.innerHTML = '<option value="">All cleaners</option>' + D.employees.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
+  fs.value = vs; fe.value = ve;
+}
+function crewHtml(c, full){
+  if (c.off) return '<span class="open">Not running (changed)</span>';
+  if (!c.crew.length) return '<span class="open">Any staff</span>';
+  if (c.crew.includes('none')) return '<span class="open">No staff needed</span>';
+  return c.crew.map(id => {
+    const e = D.empById[id]; if (!e) return '';
+    const nm = full ? e.name : e.name.split(' ')[0];
+    const s = c.seen[id], tick = s === true ? ' <span class="seen" title="Seen">✓</span>' : s === false ? ' <span class="unseen" title="Not seen yet">•</span>' : '';
+    return c.clash.includes(id) ? `<span class="w" title="Not marked available">⚠ ${esc(nm)}</span>${tick}` : `${esc(nm)}${tick}`;
+  }).join(', ');
+}
+function visible(c){
+  const fs = q('#fSite').value, fe = q('#fEmp').value;
+  if (fs && c.sid !== fs) return false;
+  if (fe && !(c.crew.includes(fe) || (!c.crew.length && !c.off))) return false;
+  return true;
+}
+function render(){
+  const [a, b] = rangeFor();
+  q('#vWeek').classList.toggle('on', mode === 'week'); q('#vMonth').classList.toggle('on', mode === 'month');
+  q('#range').textContent = mode === 'week'
+    ? `${a.toLocaleDateString('en-AU', {day: 'numeric', month: 'short'})} – ${b.toLocaleDateString('en-AU', {day: 'numeric', month: 'short', year: 'numeric'})}`
+    : new Date(anchor).toLocaleDateString('en-AU', {month: 'long', year: 'numeric'});
+  const clashes = Object.values(D.cells).flat().filter(c => c.clash.length && visible(c)).length;
+  q('#lead').innerHTML = `Click any shift to change who's on for that date — the weekly pattern stays as the default.` +
+    (clashes ? ` <span style="color:var(--warn)">⚠ ${clashes} upcoming shift${clashes === 1 ? '' : 's'} with someone not marked available.</span>` : '');
+  mode === 'week' ? renderWeek(a) : renderMonth(a, b);
+}
+function renderWeek(mon){
+  const days = [...Array(7)].map((_, i) => iso(addDays(mon, i)));
+  const fs = q('#fSite').value;
+  let sites = D.sites.filter(s => s.enabled !== false && days.some(k => (D.cells[k] || []).some(c => c.sid === s.id)) && (!fs || s.id === fs));
+  sites.sort((x, y) => (x.start_time || '99').localeCompare(y.start_time || '99') || x.name.localeCompare(y.name));
+  let h = `<div class="scroll"><table><tr><th>Site</th>${days.map(k => `<th class="${k === D.today ? 'today' : ''}">${new Date(k + 'T00:00:00').toLocaleDateString('en-AU', {weekday: 'short'})} ${k.slice(8)}</th>`).join('')}</tr>`;
+  sites.forEach(s => {
+    h += `<tr><td class="store"><div class="store-name">${esc(s.name)}</div><div class="store-addr">${s.start_time ? esc(fmt12(s.start_time) + (s.finish_time ? '–' + fmt12(s.finish_time) : '')) : 'No time set'}${s.overnight ? ' · overnight' : ''}</div></td>`;
+    days.forEach(k => {
+      const c = (D.cells[k] || []).find(x => x.sid === s.id);
+      const show = c && visible(c);
+      h += `<td class="slot ${k === D.today ? 'today-col' : ''}" data-s="${esc(s.id)}" data-k="${k}">` + (show
+        ? `<div class="card ${c.off ? 'off' : (s.band || '')} ${c.clash.length ? 'clash' : ''}"><div class="card-t"><span>${s.band ? ICON[s.band] : ''}</span>${c.changed ? '<span class="chg">CHANGED</span>' : ''}</div><div class="card-crew">${crewHtml(c, true)}</div></div>`
+        : '<span class="add">+ add</span>') + '</td>';
+    });
+    h += '</tr>';
+  });
+  if (!sites.length) h += `<tr><td colspan="8" style="padding:30px;color:#9a9a9a;text-align:center">Nothing on this week${fs ? ' for this site' : ''}. Set weekly patterns in <a href="/sites" style="color:#7ee07e">Sites</a>, or switch to Month and use + to add a date.</td></tr>`;
+  q('#view').innerHTML = h + '</table></div>';
+  q('#view').querySelectorAll('td.slot').forEach(td => td.onclick = () => openEd(td.dataset.s, td.dataset.k));
+}
+function renderMonth(a, b){
+  const m = new Date(anchor).getMonth();
+  let h = '<div class="dow"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div><div class="month">';
+  for (let d = new Date(a); d <= b; d = addDays(d, 1)) {
+    const k = iso(d), list = (D.cells[k] || []).filter(visible);
+    const single = !!q('#fSite').value;
+    h += `<div class="mday ${d.getMonth() !== m ? 'out' : k < D.today ? 'past' : ''} ${k === D.today ? 'today' : ''}"><div class="mday-h"><span>${d.getDate()}</span><button data-add="${k}" title="Add a site on this date">+</button></div>`;
+    const lim = single ? 4 : 5;
+    list.slice(0, lim).forEach(c => {
+      const s = D.siteById[c.sid] || {name: c.sid};
+      h += `<div class="chip ${c.off ? 'off' : (s.band || '')} ${c.clash.length ? 'clash' : ''}" data-s="${esc(c.sid)}" data-k="${k}" title="${esc(s.name)}">
+        <b>${s.start_time ? esc(fmt12(s.start_time)) + ' ' : ''}${single ? '' : esc(s.name)}</b>${c.changed ? ' <span class="chg">±</span>' : ''}<span class="c">${crewHtml(c, single)}</span></div>`;
+    });
+    if (list.length > lim) h += `<div class="more" data-more="${k}">+${list.length - lim} more</div>`;
+    h += '</div>';
+  }
+  q('#view').innerHTML = h + '</div>';
+  q('#view').querySelectorAll('.chip').forEach(el => el.onclick = () => openEd(el.dataset.s, el.dataset.k));
+  q('#view').querySelectorAll('[data-add]').forEach(el => el.onclick = () => addOn(el.dataset.add));
+  q('#view').querySelectorAll('[data-more]').forEach(el => el.onclick = () => { anchor = new Date(el.dataset.more + 'T00:00:00'); setMode('week'); });
+}
+function addOn(k){
+  const running = new Set((D.cells[k] || []).filter(c => !c.off).map(c => c.sid));
+  const opts = D.sites.filter(s => s.enabled !== false && !running.has(s.id)).sort((a, b) => a.name.localeCompare(b.name));
+  if (!opts.length) { toast('Every site is already on that date'); return; }
+  const fs = q('#fSite').value;
+  if (fs && !running.has(fs)) return openEd(fs, k);
+  q('#pickTitle').textContent = 'Add a site on ' + dayLong(k);
+  q('#pickList').innerHTML = opts.map(s => `<button class="btn" data-s="${esc(s.id)}">${esc(s.name)}${s.start_time ? ' · ' + esc(fmt12(s.start_time)) : ''}</button>`).join('');
+  q('#pickList').querySelectorAll('button').forEach(b => b.onclick = () => { q('#pick').classList.remove('show'); openEd(b.dataset.s, k); });
+  q('#bg').classList.add('show'); q('#pick').classList.add('show');
+}
+// ── Editor ───────────────────────────────────────────────────────────────────
+function openEd(sid, k){
+  const s = D.siteById[sid], c = (D.cells[k] || []).find(x => x.sid === sid);
+  const crew = c && !c.off ? c.crew : [];
+  ed = {sid, k, s, c, mode: !c || c.off ? 'pick' : !crew.length ? 'any' : crew.includes('none') ? 'none' : 'pick', picked: new Set(crew.filter(x => x !== 'none'))};
+  q('#edTitle').textContent = s.name;
+  q('#edSub').innerHTML = `${esc(dayLong(k))} · ${s.start_time ? esc(fmt12(s.start_time) + (s.finish_time ? '–' + fmt12(s.finish_time) : '')) : 'No time set'} ${s.band ? '· ' + ICON[s.band] + ' ' + BANDS[s.band] + ' shift' : ''}`;
+  q('#edFrom').innerHTML = !c ? 'Not on the weekly pattern for this date — saving adds it for this date only.'
+    : c.off ? '<span style="color:var(--warn)">Taken off this date.</span>' : c.changed ? '<span class="chg">CHANGED</span> for this date only.' : 'Following the weekly pattern.';
+  q('#bReset').style.display = c && c.changed ? '' : 'none';
+  q('#bOff').style.display = c && !c.off ? '' : 'none';
+  q('#nEmail').checked = !!PREF.email && D.channels.email; q('#nEmail').disabled = !D.channels.email;
+  q('#nEmailNote').textContent = D.channels.email ? '' : '(email not set up)';
+  q('#nSms').checked = !!PREF.sms;
+  q('#nSmsNote').textContent = D.channels.sms_auto ? '' : '(opens your phone’s Messages)';
+  q('#edForm').style.display = ''; q('#edDone').classList.remove('show');
+  paintEd(); q('#bg').classList.add('show'); q('#ed').classList.add('show');
+}
+function availFor(id){ return (D.avail[id] || {})[ed.k] || []; }
+function paintEd(){
+  document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === ed.mode));
+  const band = ed.s.band;
+  const list = [...D.employees].sort((a, b) => {
+    const ok = e => band ? (availFor(e.id).includes(band) ? 0 : 1) : 0;
+    return ok(a) - ok(b) || a.name.localeCompare(b.name);
+  });
+  q('#who').style.display = ed.mode === 'pick' ? '' : 'none';
+  q('#who').innerHTML = list.map(e => {
+    const av = availFor(e.id), on = ed.picked.has(e.id);
+    const st = !band ? '<span class="av na">no shift time</span>' : av.includes(band) ? `<span class="av ok">✓ ${BANDS[band]}</span>` : '<span class="av no">⚠ not marked</span>';
+    const warn = band && !av.includes(band);
+    return `<label class="${on ? 'on' : ''} ${warn ? 'w' : ''}"><input type="checkbox" value="${esc(e.id)}" ${on ? 'checked' : ''}><span class="nm">${esc(e.name)}</span><span class="ics">${av.map(x => ICON[x]).join('')}</span>${st}</label>`;
+  }).join('') || '<div style="color:#9a9a9a;font-size:13px">No active staff — add them on the Staff page.</div>';
+  q('#who').querySelectorAll('input').forEach(i => i.onchange = () => { i.checked ? ed.picked.add(i.value) : ed.picked.delete(i.value); paintEd(); });
+  const bad = ed.mode === 'pick' && band ? [...ed.picked].filter(id => !availFor(id).includes(band)) : [];
+  const w = q('#warn');
+  if (bad.length) {
+    const okNames = D.employees.filter(e => availFor(e.id).includes(band) && !ed.picked.has(e.id)).map(e => e.name);
+    w.innerHTML = `⚠ ${bad.map(id => esc(D.empById[id].name)).join(', ')} ${bad.length === 1 ? "hasn't" : "haven't"} marked <b>${BANDS[band]}</b> available on this date. You can still save.` +
+      (okNames.length ? `<br>Available: ${okNames.map(esc).join(', ')}` : '<br>Nobody else has marked this shift available.');
+    w.style.display = 'block';
+  } else w.style.display = 'none';
+}
+document.querySelectorAll('#mode button').forEach(b => b.onclick = () => { ed.mode = b.dataset.m; paintEd(); });
+function closeEd(){ q('#bg').classList.remove('show'); q('#ed').classList.remove('show'); q('#pick').classList.remove('show'); ed = null; }
+async function send(body){
+  const notify = {email: q('#nEmail').checked, sms: q('#nSms').checked};
+  localStorage.setItem('rosterNotify', JSON.stringify(notify)); Object.assign(PREF, notify);
+  body.notify = notify;
+  q('#bSave').disabled = true;
+  try {
+    const r = await fetch(`/api/roster/${encodeURIComponent(ed.sid)}/${ed.k}`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Could not save — try again');
+    showDone(d); load();
+  } catch (e) { toast(e.message, true); }
+  finally { q('#bSave').disabled = false; }
+}
+function showDone(d){
+  const lines = d.notified.map(n => {
+    const bits = ['app ✓'];
+    if (n.email) bits.push('email: ' + n.email);
+    if (n.sms && n.sms !== 'text from your phone') bits.push('text: ' + n.sms);
+    return `<div>${n.kind === 'assigned' ? '➕' : '➖'} <b>${esc(n.name)}</b> — ${n.kind === 'assigned' ? 'rostered on' : 'taken off'} (${esc(bits.join(', '))})</div>`;
   }).join('');
-  document.getElementById('roster').innerHTML = head + (rows || `<tr><td colspan="8" style="padding:30px;color:#9a9a9a;text-align:center">No stores scheduled — add nights in <a href="/sites" style="color:#7ee07e">Sites</a>.</td></tr>`);
+  const links = d.sms_links.map(l => `<a class="btn smsbtn" href="sms:${encodeURIComponent(l.mobile)}?&body=${encodeURIComponent(l.text)}">📲 Text ${esc(l.name.split(' ')[0])}</a>`).join('');
+  if (!lines && !d.clash.length) { closeEd(); toast('Saved — nobody new to tell'); return; }
+  q('#doneBody').innerHTML = (lines ? `<div class="res">${lines}</div>` : '<div class="res">Saved. No cleaners were added or taken off, so nobody was notified.</div>') +
+    (links ? `<div style="margin-top:10px;font-size:13px;color:#cfcfcf">Tap to send the text from your phone:</div>${links}` : '') +
+    (d.clash.length ? `<div class="res warn">⚠ ${d.clash.map(esc).join(', ')} ${d.clash.length === 1 ? "hasn't" : "haven't"} marked this shift as available.</div>` : '');
+  q('#edForm').style.display = 'none'; q('#edDone').classList.add('show');
 }
-load();
+q('#bSave').onclick = () => {
+  if (ed.mode === 'pick' && !ed.picked.size) { toast('Tick at least one cleaner, or choose Any staff', true); return; }
+  send({crew: ed.mode === 'any' ? [] : ed.mode === 'none' ? ['none'] : [...ed.picked]});
+};
+q('#bOff').onclick = () => { if (confirm(`Take ${ed.s.name} off ${dayLong(ed.k)}?`)) send({off: true}); };
+q('#bReset').onclick = () => send({reset: true});
+q('#bCancel').onclick = closeEd; q('#bDone').onclick = closeEd; q('#bg').onclick = closeEd;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ed) closeEd(); });
+
+function setMode(m){ mode = m; localStorage.setItem('rosterView', m); load(); }
+q('#vWeek').onclick = () => setMode('week'); q('#vMonth').onclick = () => setMode('month');
+q('#prev').onclick = () => { const a = new Date(anchor); mode === 'week' ? a.setDate(a.getDate() - 7) : a.setMonth(a.getMonth() - 1, 1); anchor = a; load(); };
+q('#next').onclick = () => { const a = new Date(anchor); mode === 'week' ? a.setDate(a.getDate() + 7) : a.setMonth(a.getMonth() + 1, 1); anchor = a; load(); };
+q('#today').onclick = () => { anchor = new Date(D.today + 'T00:00:00'); load(); };
+q('#fSite').onchange = render; q('#fEmp').onchange = render;
+(async () => { const t = await fetch('/api/roster', {cache: 'no-store'}).then(r => r.json()).catch(() => null); anchor = new Date((t ? t.today : iso(new Date())) + 'T00:00:00'); load(); })();
 </script>
 </body>
 </html>

@@ -13,7 +13,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-se
 .topbar-name { font-size: 16px; font-weight: 900; color: #f0f0f0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .btn-back { color: #ddd; text-decoration: none; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 10px; border: 1px solid #2e2e2e; white-space: nowrap; }
 .wrap { max-width: 520px; margin: 0 auto; padding: 14px 14px 40px; }
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #151515; border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin-bottom: 16px; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #151515; border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin-bottom: 16px; }
 .tabs a { text-align: center; padding: 10px 6px; border-radius: 9px; color: #bdbdbd; text-decoration: none; font-weight: 800; font-size: 14px; }
 .tabs a.on { background: var(--g); color: #fff; }
 h1 { font-size: 20px; font-weight: 900; }
@@ -91,6 +91,7 @@ h1 { font-size: 20px; font-weight: 900; }
   {% if not office %}
   <nav class="tabs" aria-label="Staff menu">
     <a href="/checklist">My sites</a>
+    <a href="/my-roster">My roster</a>
     <a href="/availability" class="on">Availability</a>
   </nav>
   {% endif %}

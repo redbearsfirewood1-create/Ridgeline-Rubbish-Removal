@@ -273,9 +273,14 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 }
 /* ───────────────────────────────────────────────────────── */
 
-.staff-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#151515;border:1px solid #262626;border-radius:12px;padding:4px;margin-bottom:16px;}
+.staff-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#151515;border:1px solid #262626;border-radius:12px;padding:4px;margin-bottom:16px;}
 .staff-tabs a{text-align:center;padding:10px 6px;border-radius:9px;color:#bdbdbd;text-decoration:none;font-weight:800;font-size:14px;}
 .staff-tabs a.on{background:#3d8b3d;color:#fff;}
+.tab-badge{display:none;background:#ff6b5e;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;margin-left:3px;vertical-align:1px;}
+.nudge{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:12px;padding:11px 13px;margin-bottom:12px;font-size:14px;text-decoration:none;}
+.nudge.new{background:#14201a;border:1px solid #2f5f2f;color:#d7f0d7;}
+.nudge.av{background:#211b10;border:1px solid #6a4a14;color:#ffd79a;}
+.nudge b{white-space:nowrap;font-size:13px;}
 </style>
 {% set pwa_hint = true %}{% include '_pwa.html' %}
 </head>
@@ -329,8 +334,10 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
   <div class="sites-wrap">
     <nav class="staff-tabs" aria-label="Staff menu">
       <a href="/checklist" class="on">My sites</a>
+      <a href="/my-roster">My roster <span class="tab-badge" id="rosterBadge"></span></a>
       <a href="/availability">Availability</a>
     </nav>
+    <div id="staffNudges"></div>
     <div class="emp-badge">
       <div class="emp-avatar" id="empAvatar">?</div>
       <div class="emp-info">
@@ -1250,6 +1257,23 @@ function checkSignoffReady() {
 }
 
 // (signature canvas init is handled inside showPhase above)
+</script>
+<script>
+// Roster updates + availability reminder on the staff home screen
+(async function(){
+  try {
+    const r = await fetch('/api/my-roster', {cache: 'no-store'}); if (!r.ok) return;
+    const d = await r.json(), box = document.getElementById('staffNudges'), badge = document.getElementById('rosterBadge');
+    if (!box) return;
+    let h = '';
+    if (d.unseen) {
+      badge.textContent = d.unseen; badge.style.display = 'inline-block';
+      h += `<a class="nudge new" href="/my-roster"><span>🔔 Your roster has changed — ${d.unseen} new update${d.unseen === 1 ? '' : 's'}</span><b>Check roster →</b></a>`;
+    }
+    if (!d.avail_days_next14) h += '<a class="nudge av" href="/availability"><span>Your availability for the next 2 weeks is blank</span><b>Fill it in →</b></a>';
+    box.innerHTML = h;
+  } catch (e) {}
+})();
 </script>
 </body>
 </html>

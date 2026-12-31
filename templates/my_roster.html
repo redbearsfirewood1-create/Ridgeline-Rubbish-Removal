@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>My roster · {{ emp.name }}</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --m: #ffb74d; --d: #4fc3f7; --n: #a593ff; --g: #3d8b3d; --line: #262626; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #0d0d0d; color: #f0f0f0; min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+.topbar { background: #111; border-bottom: 1px solid #222; padding: 0 16px; height: 56px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 50; }
+.topbar img { height: 34px; }
+.topbar-name { font-size: 16px; font-weight: 900; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn-back { color: #ddd; text-decoration: none; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 10px; border: 1px solid #2e2e2e; white-space: nowrap; }
+.wrap { max-width: 520px; margin: 0 auto; padding: 14px 14px 40px; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #151515; border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin-bottom: 16px; }
+.tabs a { text-align: center; padding: 10px 4px; border-radius: 9px; color: #bdbdbd; text-decoration: none; font-weight: 800; font-size: 14px; position: relative; }
+.tabs a.on { background: var(--g); color: #fff; }
+h1 { font-size: 20px; font-weight: 900; }
+.sub { font-size: 13px; color: #a0a0a0; margin-top: 3px; }
+.box { border-radius: 14px; padding: 12px 14px; margin-top: 14px; }
+.news { background: #14201a; border: 1px solid #2f5f2f; }
+.news h2 { font-size: 15px; font-weight: 900; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.notice:first-of-type { border-top: 0; }
+.notice .t { flex: 1; font-size: 14px; line-height: 1.4; }
+.notice .when { font-size: 11px; color: #8fb08f; margin-top: 3px; }
+.got { background: var(--g); border: 0; color: #fff; font-weight: 800; font-size: 13px; border-radius: 9px; padding: 8px 12px; cursor: pointer; white-space: nowrap; font-family: inherit; }
+.got.all { background: transparent; border: 1px solid #2f5f2f; color: #bfe6bf; padding: 5px 10px; font-size: 12px; }
+.remind { background: #211b10; border: 1px solid #6a4a14; color: #ffd79a; font-size: 14px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.remind a { color: #111; background: var(--m); text-decoration: none; font-weight: 800; padding: 8px 12px; border-radius: 9px; font-size: 13px; white-space: nowrap; }
+.day-h { font-size: 12px; font-weight: 900; color: #9a9a9a; text-transform: uppercase; letter-spacing: .5px; margin: 18px 2px 8px; }
+.day-h.today { color: #7fd17f; }
+.shift { background: #161616; border: 1px solid var(--line); border-left: 4px solid #555; border-radius: 12px; padding: 11px 13px; margin-bottom: 8px; display: flex; gap: 12px; align-items: center; }
+.shift.morning { border-left-color: var(--m); } .shift.day { border-left-color: var(--d); } .shift.night { border-left-color: var(--n); }
+.shift .ic { width: 26px; height: 26px; flex-shrink: 0; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ic.morning { stroke: var(--m); } .ic.day { stroke: var(--d); } .ic.night { stroke: var(--n); }
+.shift .nm { font-weight: 800; font-size: 15px; }
+.shift .tm { font-size: 13px; color: #cfcfcf; margin-top: 2px; }
+.shift .ad { font-size: 12px; color: #8a8a8a; margin-top: 2px; }
+.flag { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 6px; padding: 2px 6px; margin-top: 5px; margin-right: 4px; }
+.flag.w { background: #2a2010; color: #ffcf87; border: 1px solid #6a4a14; }
+.flag.o { background: #1c1c1c; color: #aaa; border: 1px solid #333; }
+.flag.c { background: #172417; color: #9fd99f; border: 1px solid #2f5f2f; }
+.empty { text-align: center; color: #8a8a8a; padding: 40px 10px; font-size: 14px; }
+</style>
+{% include '_pwa.html' %}
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-morning" viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 4v4M5.6 9.6l1.8 1.8M18.4 9.6l-1.8 1.8M12 4l-2 2M12 4l2 2"/></symbol>
+  <symbol id="i-day" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
+  <symbol id="i-night" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+</svg>
+<div class="topbar">
+  <img src="/static/logo-mark.png" alt="Ridgeline" onerror="this.style.display='none'">
+  <div class="topbar-name">{{ emp.name }}</div>
+  <a href="/checklist/logout" class="btn-back">Sign out</a>
+</div>
+<div class="wrap">
+  <nav class="tabs" aria-label="Staff menu">
+    <a href="/checklist">My sites</a>
+    <a href="/my-roster" class="on">My roster</a>
+    <a href="/availability">Availability</a>
+  </nav>
+  <h1>My roster</h1>
+  <div class="sub">Your shifts for the next 4 weeks. Check here whenever the office changes your roster.</div>
+  <div id="news"></div>
+  <div id="remind"></div>
+  <div id="list"><div class="empty">Loading your roster…</div></div>
+</div>
+<script>
+const BANDS = {morning: 'Morning', day: 'Day', night: 'Night'};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dayLong = k => new Date(k + 'T00:00:00').toLocaleDateString('en-AU', {weekday: 'long', day: 'numeric', month: 'long'});
+const ago = t => { if (!t) return ''; const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString('en-AU', {day: 'numeric', month: 'short'}); };
+let D = null;
+async function load(){
+  const r = await fetch('/api/my-roster', {cache: 'no-store'});
+  if (!r.ok) { document.getElementById('list').innerHTML = '<div class="empty">Could not load — check your connection.</div>'; return; }
+  D = await r.json(); render();
+}
+function render(){
+  const unseen = D.notices.filter(n => !n.seen_at);
+  document.getElementById('news').innerHTML = unseen.length ? `<div class="box news"><h2><span>🔔 ${unseen.length} roster update${unseen.length === 1 ? '' : 's'}</span>${unseen.length > 1 ? '<button class="got all" id="gotAll">Got them all</button>' : ''}</h2>` +
+    unseen.map(n => `<div class="notice"><div class="t">${esc(n.text.replace(/\s*(Please check|Check) your roster.*$/, ''))}<div class="when">${esc(ago(n.created_at))}</div></div><button class="got" data-id="${esc(n.id)}">Got it</button></div>`).join('') + '</div>' : '';
+  document.querySelectorAll('.got[data-id]').forEach(b => b.onclick = async () => { b.disabled = true; await fetch(`/api/notices/${b.dataset.id}/seen`, {method: 'POST'}); load(); });
+  const ga = document.getElementById('gotAll'); if (ga) ga.onclick = async () => { ga.disabled = true; await fetch('/api/notices/seen-all', {method: 'POST'}); load(); };
+  document.getElementById('remind').innerHTML = D.avail_days_next14 ? '' :
+    '<div class="box remind"><span>Your availability for the next 2 weeks is blank. Let the office know when you can work.</span><a href="/availability">Fill it in</a></div>';
+  if (!D.shifts.length) { document.getElementById('list').innerHTML = '<div class="empty">No shifts rostered in the next 4 weeks yet.</div>'; return; }
+  let h = '', last = '';
+  D.shifts.forEach(s => {
+    if (s.date !== last) { h += `<div class="day-h ${s.date === D.today ? 'today' : ''}">${s.date === D.today ? 'Today · ' : ''}${esc(dayLong(s.date))}</div>`; last = s.date; }
+    h += `<div class="shift ${s.band || ''}">${s.band ? `<svg class="ic ${s.band}"><use href="#i-${s.band}"/></svg>` : ''}<div style="flex:1">
+      <div class="nm">${esc(s.site)}</div><div class="tm">${esc(s.shift || 'No time set')}</div>${s.address ? `<div class="ad">${esc(s.address)}</div>` : ''}
+      ${s.clash ? `<span class="flag w">⚠ You haven't marked ${BANDS[s.band]} available — tell the office if you can't make it</span>` : ''}
+      ${s.open ? '<span class="flag o">Open to any staff</span>' : ''}${s.changed && !s.open ? '<span class="flag c">Changed for this date</span>' : ''}</div></div>`;
+  });
+  document.getElementById('list').innerHTML = h;
+}
+load();
+</script>
+</body>
+</html>

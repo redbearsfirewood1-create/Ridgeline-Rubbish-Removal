@@ -284,6 +284,10 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
             <input class="input" id="newMobile" placeholder="e.g. 0412 345 678" type="tel">
           </div>
           <div>
+            <div class="input-label">Email (for roster updates)</div>
+            <input class="input" id="newEmail" placeholder="e.g. sam@gmail.com" type="email">
+          </div>
+          <div>
             <div class="input-label">Profile Photo (optional)</div>
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;background:#111;border:1px solid #333;border-radius:10px;padding:11px 12px;">
               <span style="font-size:18px;">📷</span>
@@ -551,6 +555,8 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
     <input class="input" id="editName" style="margin-bottom:12px;">
     <div class="input-label">Mobile Number</div>
     <input class="input" id="editMobile" placeholder="0412 345 678" type="tel" style="margin-bottom:12px;">
+    <div class="input-label">Email (for roster updates)</div>
+    <input class="input" id="editEmail" placeholder="name@email.com" type="email" style="margin-bottom:12px;">
     <div class="input-label">New PIN (leave blank to keep current)</div>
     <input class="input" id="editPin" placeholder="••••" type="number" maxlength="4" inputmode="numeric" style="margin-bottom:4px;">
     <div class="modal-actions">
@@ -881,13 +887,14 @@ async function addEmployee() {
   const name   = document.getElementById('newName').value.trim();
   const pin    = document.getElementById('newPin').value.trim();
   const mobile = document.getElementById('newMobile').value.trim();
+  const email  = document.getElementById('newEmail').value.trim();
   document.getElementById('empErr').textContent = '';
   if (!name) { document.getElementById('empErr').textContent='Name is required'; return; }
   if (!pin || pin.length!==4 || !/^\d{4}$/.test(pin)) { document.getElementById('empErr').textContent='PIN must be exactly 4 digits'; return; }
   try {
     const r = await fetch('/api/employees', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({name, pin, mobile})
+      body: JSON.stringify({name, pin, mobile, email})
     });
     if (r.ok) {
       const emp = await r.json();
@@ -899,7 +906,7 @@ async function addEmployee() {
       }
       document.getElementById('newName').value='';
       document.getElementById('newPin').value='';
-      document.getElementById('newMobile').value='';
+      document.getElementById('newMobile').value=''; document.getElementById('newEmail').value='';
       document.getElementById('newPhoto').value='';
       document.getElementById('newPhotoLabel').textContent='Choose photo…';
       loadEmployees();
@@ -1027,6 +1034,7 @@ function openEditModal(empId) {
   editingEmpId = empId;
   document.getElementById('editName').value   = emp.name;
   document.getElementById('editMobile').value = emp.mobile || '';
+  document.getElementById('editEmail').value  = emp.email  || '';
   document.getElementById('editPin').value    = '';
   document.getElementById('editPhotoName').textContent = 'No new photo selected';
   // Set avatar preview
@@ -1046,8 +1054,9 @@ async function saveEmployee() {
   const name   = document.getElementById('editName').value.trim();
   const pin    = document.getElementById('editPin').value.trim();
   const mobile = document.getElementById('editMobile').value.trim();
+  const email  = document.getElementById('editEmail').value.trim();
   if (!name) return;
-  const data = {name, mobile};
+  const data = {name, mobile, email};
   if (pin) { if (!/^\d{4}$/.test(pin)) { alert('PIN must be 4 digits'); return; } data.pin = pin; }
   try {
     await fetch(`/api/employees/${editingEmpId}`, {
