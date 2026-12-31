@@ -1383,6 +1383,121 @@ def staff_login():
     active_emps = [e for e in load_json(EMPLOYEES_FILE) if e.get('active', True)]
     return render_template('staff_login.html', employees=active_emps, error=error)
 
+# ── Availability roster: each cleaner marks Morning / Day / Night per date ───
+AVAILABILITY_FILE = os.path.join(DATA_DIR, 'availability.json')
+AVAIL_SLOTS = ('morning', 'day', 'night')
+AVAIL_BANDS = {'morning': ('05:00', '11:00'), 'day': ('11:00', '17:00'), 'night': ('17:00', '05:00')}
+_avail_lock = threading.Lock()
+
+def _load_availability():
+    d = load_json(AVAILABILITY_FILE)
+    return d if isinstance(d, dict) else {}
+
+def _avail_date(v):
+    """'2027-01-05' -> date, anything else -> None."""
+    try:
+        return datetime.strptime(str(v or '').strip(), '%Y-%m-%d').date()
+    except ValueError:
+        return None
+
+def _avail_range(args, default_days=14):
+    from datetime import timedelta
+    today = sydney_now().date()
+    start = _avail_date(args.get('from')) or today
+    end   = _avail_date(args.get('to')) or (start + timedelta(days=default_days - 1))
+    if end < start or (end - start).days > 400:
+        end = start + timedelta(days=default_days - 1)
+    return start, end
+
+def _avail_who():
+    """(employee_id the request is about, is_office). Staff can only ever act on themselves."""
+    asked = (request.args.get('emp') or (request.get_json(silent=True) or {}).get('emp') or '').strip()
+    if session.get('logged_in'):
+        return (asked or session.get('employee_id', '')), True
+    return session.get('employee_id', ''), False
+
+def _avail_clean_slots(slots):
+    if not isinstance(slots, list):
+        return None
+    if any(not isinstance(x, str) or x not in AVAIL_SLOTS for x in slots):
+        return None
+    return [s for s in AVAIL_SLOTS if s in slots]          # fixed order, no duplicates
+
+@app.route('/availability')
+@employee_or_admin_required
+def availability_page():
+    emp_id, office = _avail_who()
+    emps = {e['id']: e for e in load_json(EMPLOYEES_FILE)}
+    # Office without a specific cleaner chosen -> the whole-team grid
+    if office and (request.args.get('team') or not emp_id or emp_id not in emps):
+        return render_template('availability_team.html', bands=AVAIL_BANDS)
+    if emp_id not in emps:
+        return redirect(url_for('staff_login'))
+    return render_template('availability.html', emp=emps[emp_id], office=office, bands=AVAIL_BANDS,
+                           today=sydney_now().date().isoformat())
+
+@app.route('/api/availability')
+def api_availability_get():
+    if not session.get('employee_id') and not session.get('logged_in'):
+        return jsonify({'error': 'Not signed in'}), 401
+    emp_id, _ = _avail_who()
+    start, end = _avail_range(request.args, default_days=42)
+    if not emp_id:                                   # office with no cleaner picked yet
+        return jsonify({'emp': '', 'from': start.isoformat(), 'to': end.isoformat(), 'days': {},
+                        'bands': AVAIL_BANDS, 'today': sydney_now().date().isoformat()})
+    mine = _load_availability().get(emp_id, {})
+    days = {d: v for d, v in mine.items() if start.isoformat() <= d <= end.isoformat()}
+    return jsonify({'emp': emp_id, 'from': start.isoformat(), 'to': end.isoformat(), 'days': days,
+                    'bands': AVAIL_BANDS, 'today': sydney_now().date().isoformat()})
+
+@app.route('/api/availability', methods=['PUT'])
+def api_availability_put():
+    """Body: {emp?, days: {'YYYY-MM-DD': ['morning','night'], ...}}  ([] = not available)."""
+    from datetime import timedelta
+    if not session.get('employee_id') and not session.get('logged_in'):
+        return jsonify({'error': 'Not signed in'}), 401
+    emp_id, office = _avail_who()
+    if not emp_id or emp_id not in {e['id'] for e in load_json(EMPLOYEES_FILE)}:
+        return jsonify({'error': 'Unknown cleaner'}), 400
+    body  = request.get_json(silent=True) or {}
+    days  = body.get('days')
+    if not isinstance(days, dict) or not days or len(days) > 120:
+        return jsonify({'error': 'Send between 1 and 120 days'}), 400
+    today = sydney_now().date()
+    clean = {}
+    for k, v in days.items():
+        d, slots = _avail_date(k), _avail_clean_slots(v)
+        if d is None or slots is None:
+            return jsonify({'error': f'Bad entry for {k}'}), 400
+        if d > today + timedelta(days=400):
+            return jsonify({'error': 'That date is too far ahead'}), 400
+        if d < today and not office:
+            return jsonify({'error': 'Past days can only be changed by the office'}), 403
+        clean[d.isoformat()] = slots
+    with _avail_lock:
+        allav = _load_availability()
+        mine  = allav.setdefault(emp_id, {})
+        for k, slots in clean.items():
+            if slots: mine[k] = slots
+            else:     mine.pop(k, None)
+        if not mine: allav.pop(emp_id, None)
+        save_json(AVAILABILITY_FILE, allav)
+    return jsonify({'ok': True, 'saved': len(clean)})
+
+@app.route('/api/availability/team')
+@login_required
+def api_availability_team():
+    start, end = _avail_range(request.args, default_days=14)
+    allav = _load_availability()
+    emps  = sorted((e for e in load_json(EMPLOYEES_FILE) if e.get('active', True)), key=lambda e: e.get('name', '').lower())
+    a, b  = start.isoformat(), end.isoformat()
+    return jsonify({
+        'from': a, 'to': b, 'today': sydney_now().date().isoformat(), 'bands': AVAIL_BANDS,
+        'employees': [{'id': e['id'], 'name': e.get('name', ''),
+                       'photo': f"/emp-photos/{e['photo']}" if e.get('photo') else '',
+                       'days': {d: v for d, v in allav.get(e['id'], {}).items() if a <= d <= b}} for e in emps],
+    })
+
 @app.route('/checklist')
 def checklist_home():
     emp_id   = session.get('employee_id','')
