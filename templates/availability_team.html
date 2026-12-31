@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team availability · Ridgeline</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --m: #ffb74d; --d: #4fc3f7; --n: #a593ff; --g: #3d8b3d; --line: #262626; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #0d0d0d; color: #f0f0f0; min-height: 100dvh; }
+.topbar { background: #111; border-bottom: 1px solid #222; padding: 0 16px; height: 56px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 50; }
+.topbar img { height: 34px; }
+.topbar-title { font-size: 16px; font-weight: 900; flex: 1; }
+.btn-back { color: #ddd; text-decoration: none; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 10px; border: 1px solid #2e2e2e; white-space: nowrap; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 18px 16px 40px; }
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+h1 { font-size: 22px; font-weight: 900; }
+.sub { font-size: 13px; color: #a0a0a0; margin-top: 3px; }
+.nav { display: flex; gap: 6px; align-items: center; }
+.nbtn { background: #1a1a1a; border: 1px solid #2e2e2e; color: #eee; border-radius: 10px; padding: 8px 12px; font-weight: 800; font-size: 13px; cursor: pointer; font-family: inherit; }
+.range { font-size: 13px; font-weight: 800; color: #cfcfcf; min-width: 150px; text-align: center; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; font-size: 12px; color: #cfcfcf; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ic { width: 18px; height: 18px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.ic.morning { stroke: var(--m); } .ic.day { stroke: var(--d); } .ic.night { stroke: var(--n); }
+.scroller { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: #121212; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 760px; }
+th, td { border-bottom: 1px solid #1f1f1f; }
+th { font-size: 11px; font-weight: 800; color: #9a9a9a; text-transform: uppercase; letter-spacing: .4px; padding: 10px 4px; text-align: center; background: #151515; position: sticky; top: 0; }
+th.today { color: #7fd17f; }
+th .dn { display: block; font-size: 15px; color: #eee; letter-spacing: 0; margin-top: 2px; }
+th.wkend .dn { color: #bbb; }
+th.name, td.name { text-align: left; position: sticky; left: 0; background: #151515; z-index: 2; min-width: 150px; padding: 8px 12px; }
+td.name a { color: #f0f0f0; text-decoration: none; font-weight: 800; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+td.name a:hover { color: #7fd17f; }
+.av { width: 26px; height: 26px; border-radius: 50%; background: #1e3a1e; color: #9fd99f; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; overflow: hidden; flex-shrink: 0; }
+.av img { width: 100%; height: 100%; object-fit: cover; }
+td.cell { text-align: center; padding: 6px 3px; cursor: pointer; min-width: 58px; }
+td.cell:hover { background: rgba(61,139,61,.08); }
+td.cell.today { background: rgba(61,139,61,.06); }
+.slots { display: inline-flex; gap: 3px; align-items: center; justify-content: center; min-height: 22px; }
+.none { color: #3a3a3a; font-size: 13px; }
+tr.total td { background: #151515; font-size: 11px; color: #a0a0a0; font-weight: 700; padding: 7px 3px; text-align: center; }
+tr.total td.name { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #9a9a9a; }
+.cnt { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+.cnt .m { color: var(--m); } .cnt .d { color: var(--d); } .cnt .n { color: var(--n); }
+.empty { padding: 40px; text-align: center; color: #8a8a8a; }
+/* editor popover */
+.bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 200; display: none; }
+.bg.show { display: block; }
+.pop { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(360px, 92vw); background: #141414; border: 1px solid #2e2e2e; border-radius: 16px; padding: 16px; z-index: 201; display: none; }
+.pop.show { display: block; }
+.pop h2 { font-size: 16px; font-weight: 900; } .pop .sub { margin-bottom: 12px; }
+.slot { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 12px; margin-bottom: 8px; border-radius: 12px; border: 2px solid #2a2a2a; background: #1a1a1a; color: #f0f0f0; cursor: pointer; text-align: left; font: inherit; }
+.slot .ic { width: 24px; height: 24px; } .slot b { display: block; font-size: 14px; } .slot span { font-size: 11px; color: #a0a0a0; }
+.slot.on.morning { border-color: var(--m); background: rgba(255,183,77,.12); }
+.slot.on.day { border-color: var(--d); background: rgba(79,195,247,.12); }
+.slot.on.night { border-color: var(--n); background: rgba(165,147,255,.12); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.btn { padding: 11px; border-radius: 10px; border: 1px solid #333; background: #1d1d1d; color: #eee; font-weight: 800; font-size: 13px; cursor: pointer; font-family: inherit; }
+.btn.primary { background: var(--g); border-color: var(--g); color: #fff; }
+.toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1e3a1e; color: #cfe9cf; border: 1px solid #2f5f2f; padding: 10px 16px; border-radius: 12px; font-weight: 700; font-size: 13px; z-index: 300; display: none; }
+.toast.err { background: #3a1414; color: #ffb3ab; border-color: #6a2020; }
+</style>
+{% include '_pwa.html' %}
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-morning" viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 4v4M5.6 9.6l1.8 1.8M18.4 9.6l-1.8 1.8M12 4l-2 2M12 4l2 2"/></symbol>
+  <symbol id="i-day" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
+  <symbol id="i-night" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><path d="M17 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></symbol>
+</svg>
+<div class="topbar">
+  <a href="/home" class="btn-back">← Home</a>
+  <img src="/static/logo-mark.png" alt="Ridgeline" onerror="this.style.display='none'">
+  <div class="topbar-title">Availability</div>
+  <a href="/roster" class="btn-back">Roster →</a>
+</div>
+<div class="wrap">
+  <div class="head">
+    <div><h1>Team availability</h1><div class="sub">What each cleaner has said they can work. Tap a cell to change it, or a name to see their month.</div></div>
+    <div class="nav">
+      <button class="nbtn" id="prev">‹ 2 weeks</button>
+      <div class="range" id="range">—</div>
+      <button class="nbtn" id="next">2 weeks ›</button>
+      <button class="nbtn" id="today">Today</button>
+    </div>
+  </div>
+  <div class="legend">
+    <span><svg class="ic morning"><use href="#i-morning"/></svg>Morning {{ bands.morning[0] }}–{{ bands.morning[1] }}</span>
+    <span><svg class="ic day"><use href="#i-day"/></svg>Day {{ bands.day[0] }}–{{ bands.day[1] }}</span>
+    <span><svg class="ic night"><use href="#i-night"/></svg>Night {{ bands.night[0] }}–{{ bands.night[1] }}</span>
+    <span style="color:#8a8a8a">— = not available / not filled in</span>
+  </div>
+  <div class="scroller"><table id="grid"><tbody><tr><td class="empty">Loading…</td></tr></tbody></table></div>
+</div>
+
+<div class="bg" id="bg"></div>
+<div class="pop" id="pop" role="dialog" aria-modal="true">
+  <h2 id="popTitle">—</h2><div class="sub" id="popSub">—</div>
+  <button class="slot morning" data-s="morning"><svg class="ic morning"><use href="#i-morning"/></svg><div><b>Morning</b><span>{{ bands.morning[0] }}–{{ bands.morning[1] }}</span></div></button>
+  <button class="slot day" data-s="day"><svg class="ic day"><use href="#i-day"/></svg><div><b>Day</b><span>{{ bands.day[0] }}–{{ bands.day[1] }}</span></div></button>
+  <button class="slot night" data-s="night"><svg class="ic night"><use href="#i-night"/></svg><div><b>Night</b><span>{{ bands.night[0] }}–{{ bands.night[1] }}</span></div></button>
+  <div class="row2"><button class="btn" id="btnClear">Not available</button><button class="btn primary" id="btnSave">Save</button></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SLOTS = ['morning', 'day', 'night'];
+const q = s => document.querySelector(s);
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let start = null, today = null, team = [], edit = null, picked = [];
+function toast(m, err){ const t = q('#toast'); t.textContent = m; t.className = 'toast' + (err ? ' err' : ''); t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 1800); }
+const icon = s => `<svg class="ic ${s}"><use href="#i-${s}"/></svg>`;
+const initials = n => n.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+
+async function load(){
+  const qs = start ? `?from=${iso(start)}&to=${iso(new Date(start.getTime() + 13*864e5))}` : '';
+  const r = await fetch('/api/availability/team' + qs, {cache: 'no-store'});
+  if (!r.ok) { toast('Could not load availability', true); return; }
+  const d = await r.json();
+  today = d.today; if (!start) start = new Date(d.from + 'T00:00:00');
+  team = d.employees; render();
+}
+
+function render(){
+  const dates = [...Array(14)].map((_, i) => new Date(start.getTime() + i*864e5));
+  const keys = dates.map(iso);
+  q('#range').textContent = `${dates[0].toLocaleDateString('en-AU', {day: 'numeric', month: 'short'})} – ${dates[13].toLocaleDateString('en-AU', {day: 'numeric', month: 'short'})}`;
+  if (!team.length) { q('#grid').innerHTML = '<tbody><tr><td class="empty">No active staff yet — add them on the Staff page.</td></tr></tbody>'; return; }
+  let h = '<thead><tr><th class="name">Cleaner</th>' + dates.map((d, i) =>
+    `<th class="${keys[i] === today ? 'today' : ''} ${[0, 6].includes(d.getDay()) ? 'wkend' : ''}">${d.toLocaleDateString('en-AU', {weekday: 'short'})}<span class="dn">${d.getDate()}</span></th>`).join('') + '</tr></thead><tbody>';
+  team.forEach(e => {
+    h += `<tr><td class="name"><a href="/availability?emp=${encodeURIComponent(e.id)}"><span class="av">${e.photo ? `<img src="${esc(e.photo)}" alt="">` : esc(initials(e.name))}</span>${esc(e.name)}</a></td>`;
+    keys.forEach(k => {
+      const s = e.days[k] || [];
+      h += `<td class="cell ${k === today ? 'today' : ''}" data-e="${esc(e.id)}" data-k="${k}" title="${esc(e.name)} · ${k}: ${s.length ? s.join(', ') : 'not available'}"><span class="slots">${s.length ? s.map(icon).join('') : '<span class="none">—</span>'}</span></td>`;
+    });
+    h += '</tr>';
+  });
+  h += '<tr class="total"><td class="name">Available</td>' + keys.map(k => {
+    const c = {morning: 0, day: 0, night: 0}; team.forEach(e => (e.days[k] || []).forEach(s => c[s]++));
+    return `<td><div class="cnt"><span class="m">M ${c.morning}</span><span class="d">D ${c.day}</span><span class="n">N ${c.night}</span></div></td>`;
+  }).join('') + '</tr></tbody>';
+  q('#grid').innerHTML = h;
+  q('#grid').querySelectorAll('td.cell').forEach(td => td.onclick = () => open(td.dataset.e, td.dataset.k));
+}
+
+function open(eid, k){
+  const e = team.find(x => x.id === eid); edit = {eid, k}; picked = [...(e.days[k] || [])];
+  q('#popTitle').textContent = e.name;
+  q('#popSub').textContent = new Date(k + 'T00:00:00').toLocaleDateString('en-AU', {weekday: 'long', day: 'numeric', month: 'long'});
+  paint(); q('#bg').classList.add('show'); q('#pop').classList.add('show');
+}
+function close(){ q('#bg').classList.remove('show'); q('#pop').classList.remove('show'); edit = null; }
+function paint(){ document.querySelectorAll('.slot').forEach(b => b.classList.toggle('on', picked.includes(b.dataset.s))); }
+document.querySelectorAll('.slot').forEach(b => b.onclick = () => { const s = b.dataset.s; picked = picked.includes(s) ? picked.filter(x => x !== s) : [...picked, s]; paint(); });
+async function save(slots){
+  if (!edit) return;
+  try {
+    const r = await fetch('/api/availability', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({emp: edit.eid, days: {[edit.k]: slots}})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Could not save');
+    const e = team.find(x => x.id === edit.eid); if (slots.length) e.days[edit.k] = slots; else delete e.days[edit.k];
+    close(); render(); toast('Saved');
+  } catch (err) { toast(err.message, true); }
+}
+q('#btnSave').onclick = () => save(SLOTS.filter(s => picked.includes(s)));
+q('#btnClear').onclick = () => save([]);
+q('#bg').onclick = close;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+q('#prev').onclick = () => { start = new Date(start.getTime() - 14*864e5); load(); };
+q('#next').onclick = () => { start = new Date(start.getTime() + 14*864e5); load(); };
+q('#today').onclick = () => { start = null; load(); };
+load();
+</script>
+</body>
+</html>

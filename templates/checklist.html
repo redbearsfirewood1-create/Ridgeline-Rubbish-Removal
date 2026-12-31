@@ -273,6 +273,9 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 }
 /* ───────────────────────────────────────────────────────── */
 
+.staff-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#151515;border:1px solid #262626;border-radius:12px;padding:4px;margin-bottom:16px;}
+.staff-tabs a{text-align:center;padding:10px 6px;border-radius:9px;color:#bdbdbd;text-decoration:none;font-weight:800;font-size:14px;}
+.staff-tabs a.on{background:#3d8b3d;color:#fff;}
 </style>
 {% set pwa_hint = true %}{% include '_pwa.html' %}
 </head>
@@ -324,6 +327,10 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
 <!-- Phase 2: My Sites -->
 <div class="phase {% if session_emp_id %}active{% endif %}" id="phaseSites">
   <div class="sites-wrap">
+    <nav class="staff-tabs" aria-label="Staff menu">
+      <a href="/checklist" class="on">My sites</a>
+      <a href="/availability">Availability</a>
+    </nav>
     <div class="emp-badge">
       <div class="emp-avatar" id="empAvatar">?</div>
       <div class="emp-info">

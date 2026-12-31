@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Availability · {{ emp.name }}</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --m: #ffb74d; --d: #4fc3f7; --n: #a593ff; --g: #3d8b3d; --line: #262626; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #0d0d0d; color: #f0f0f0; min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+.topbar { background: #111; border-bottom: 1px solid #222; padding: 0 16px; height: 56px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 50; }
+.topbar img { height: 34px; }
+.topbar-name { font-size: 16px; font-weight: 900; color: #f0f0f0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn-back { color: #ddd; text-decoration: none; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 10px; border: 1px solid #2e2e2e; white-space: nowrap; }
+.wrap { max-width: 520px; margin: 0 auto; padding: 14px 14px 40px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #151515; border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin-bottom: 16px; }
+.tabs a { text-align: center; padding: 10px 6px; border-radius: 9px; color: #bdbdbd; text-decoration: none; font-weight: 800; font-size: 14px; }
+.tabs a.on { background: var(--g); color: #fff; }
+h1 { font-size: 20px; font-weight: 900; }
+.sub { font-size: 13px; color: #a0a0a0; margin-top: 3px; }
+.legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+.lg { border: 1px solid var(--line); background: #151515; border-radius: 12px; padding: 9px 8px; display: flex; align-items: center; gap: 8px; }
+.lg b { display: block; font-size: 13px; }
+.lg span { font-size: 11px; color: #a0a0a0; }
+.ic { width: 22px; height: 22px; flex-shrink: 0; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ic.morning { stroke: var(--m); } .ic.day { stroke: var(--d); } .ic.night { stroke: var(--n); }
+.month-nav { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 10px; }
+.month-nav b { font-size: 17px; }
+.mbtn { background: #1a1a1a; border: 1px solid #2e2e2e; color: #eee; border-radius: 10px; width: 40px; height: 36px; font-size: 18px; cursor: pointer; }
+.mbtn:disabled { opacity: .35; }
+.dow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 5px; }
+.dow div { text-align: center; font-size: 11px; font-weight: 800; color: #8a8a8a; text-transform: uppercase; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cd { aspect-ratio: 1 / 1.18; background: #161616; border: 1px solid var(--line); border-radius: 10px; padding: 5px 3px; display: flex; flex-direction: column; align-items: center; cursor: pointer; position: relative; user-select: none; -webkit-tap-highlight-color: transparent; }
+.cd .n { font-size: 13px; font-weight: 800; }
+.cd .dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; margin-top: auto; width: 100%; }
+.cd .dots .ic { width: 14px; height: 14px; stroke-width: 2.4; }
+.cd .bar { height: 5px; border-radius: 3px; }
+.bar.morning { background: var(--m); } .bar.day { background: var(--d); } .bar.night { background: var(--n); }
+.cd.blank { background: transparent; border-color: transparent; cursor: default; }
+.cd.past { opacity: .4; }
+.cd.today { border-color: var(--g); box-shadow: 0 0 0 1px var(--g) inset; }
+.cd.has { background: #1b1f1b; }
+.cd:active:not(.blank) { transform: scale(.96); }
+.summary { margin-top: 14px; background: #151515; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13px; color: #cfcfcf; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.summary b { color: #fff; }
+.hint { font-size: 12px; color: #9a9a9a; margin-top: 10px; text-align: center; }
+/* Bottom sheet */
+.sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 200; display: none; }
+.sheet-bg.show { display: block; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 201; background: #141414; border-top: 1px solid #2e2e2e; border-radius: 20px 20px 0 0;
+         padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .22s ease; max-width: 560px; margin: 0 auto; }
+.sheet.show { transform: none; }
+.grab { width: 40px; height: 4px; border-radius: 4px; background: #3a3a3a; margin: 0 auto 12px; }
+.sheet h2 { font-size: 18px; font-weight: 900; }
+.sheet .sub { margin-bottom: 14px; }
+.slot { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px; margin-bottom: 9px; border-radius: 14px; border: 2px solid #2a2a2a; background: #1a1a1a; color: #f0f0f0; cursor: pointer; text-align: left; font: inherit; }
+.slot .ic { width: 30px; height: 30px; }
+.slot b { display: block; font-size: 16px; }
+.slot span { font-size: 12px; color: #a0a0a0; }
+.slot .tick { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #444; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; color: transparent; }
+.slot.on.morning { border-color: var(--m); background: rgba(255,183,77,.12); } .slot.on.morning .tick { background: var(--m); border-color: var(--m); color: #111; }
+.slot.on.day     { border-color: var(--d); background: rgba(79,195,247,.12); } .slot.on.day .tick { background: var(--d); border-color: var(--d); color: #111; }
+.slot.on.night   { border-color: var(--n); background: rgba(165,147,255,.12); } .slot.on.night .tick { background: var(--n); border-color: var(--n); color: #111; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 4px; }
+.btn { padding: 13px; border-radius: 12px; border: 1px solid #333; background: #1d1d1d; color: #eee; font-weight: 800; font-size: 14px; cursor: pointer; font-family: inherit; }
+.btn.primary { background: var(--g); border-color: var(--g); color: #fff; }
+.repeat { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #cfcfcf; margin: 6px 2px 12px; cursor: pointer; }
+.repeat input { width: 20px; height: 20px; accent-color: var(--g); }
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #1e3a1e; color: #cfe9cf; border: 1px solid #2f5f2f;
+         padding: 10px 16px; border-radius: 12px; font-weight: 700; font-size: 13px; z-index: 300; display: none; }
+.toast.err { background: #3a1414; color: #ffb3ab; border-color: #6a2020; }
+</style>
+{% include '_pwa.html' %}
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-morning" viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 4v4M5.6 9.6l1.8 1.8M18.4 9.6l-1.8 1.8M12 4l-2 2M12 4l2 2"/></symbol>
+  <symbol id="i-day" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
+  <symbol id="i-night" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><path d="M17 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></symbol>
+</svg>
+
+<div class="topbar">
+  {% if office %}<a href="/availability?team=1" class="btn-back">← Team</a>{% endif %}
+  <img src="/static/logo-mark.png" alt="Ridgeline" onerror="this.style.display='none'">
+  <div class="topbar-name">{{ emp.name }}</div>
+  {% if not office %}<a href="/checklist/logout" class="btn-back">Sign out</a>{% endif %}
+</div>
+
+<div class="wrap">
+  {% if not office %}
+  <nav class="tabs" aria-label="Staff menu">
+    <a href="/checklist">My sites</a>
+    <a href="/availability" class="on">Availability</a>
+  </nav>
+  {% endif %}
+
+  <h1>{{ 'Availability' if not office else emp.name ~ "'s availability" }}</h1>
+  <div class="sub">Tap a day, then pick when you can work. You can choose more than one.</div>
+
+  <div class="legend">
+    <div class="lg"><svg class="ic morning"><use href="#i-morning"/></svg><div><b>Morning</b><span>{{ bands.morning[0] }}–{{ bands.morning[1] }}</span></div></div>
+    <div class="lg"><svg class="ic day"><use href="#i-day"/></svg><div><b>Day</b><span>{{ bands.day[0] }}–{{ bands.day[1] }}</span></div></div>
+    <div class="lg"><svg class="ic night"><use href="#i-night"/></svg><div><b>Night</b><span>{{ bands.night[0] }}–{{ bands.night[1] }}</span></div></div>
+  </div>
+
+  <div class="month-nav">
+    <button class="mbtn" id="prev" aria-label="Previous month">‹</button>
+    <b id="monthName">—</b>
+    <button class="mbtn" id="next" aria-label="Next month">›</button>
+  </div>
+  <div class="dow"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>
+  <div class="cal" id="cal"></div>
+
+  <div class="summary" id="summary">Loading…</div>
+  <div class="hint">Changes save straight away. Blank days mean you're not available.</div>
+</div>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="grab"></div>
+  <h2 id="sheetTitle">—</h2>
+  <div class="sub">When can you work this day?</div>
+  <button class="slot morning" data-s="morning"><svg class="ic morning"><use href="#i-morning"/></svg><div><b>Morning</b><span>{{ bands.morning[0] }}–{{ bands.morning[1] }}</span></div><div class="tick">✓</div></button>
+  <button class="slot day" data-s="day"><svg class="ic day"><use href="#i-day"/></svg><div><b>Day</b><span>{{ bands.day[0] }}–{{ bands.day[1] }}</span></div><div class="tick">✓</div></button>
+  <button class="slot night" data-s="night"><svg class="ic night"><use href="#i-night"/></svg><div><b>Night</b><span>{{ bands.night[0] }}–{{ bands.night[1] }} (overnight)</span></div><div class="tick">✓</div></button>
+  <label class="repeat"><input type="checkbox" id="repeat"> <span id="repeatLbl">Same for every week (next 8 weeks)</span></label>
+  <div class="row2">
+    <button class="btn" id="btnClear">Not available</button>
+    <button class="btn primary" id="btnSave">Save</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const EMP = {{ emp.id | tojson }}, OFFICE = {{ 'true' if office else 'false' }}, TODAY = {{ today | tojson }};
+const SLOTS = ['morning', 'day', 'night'];
+const DAYNAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+let data = {};                       // 'YYYY-MM-DD' -> ['morning', ...]
+let view = new Date(TODAY + 'T00:00:00'); view.setDate(1);
+let editing = null, picked = [];
+
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const q = s => document.querySelector(s);
+function toast(msg, err){ const t = q('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 1800); }
+
+async function load(){
+  const first = new Date(view), last = new Date(view.getFullYear(), view.getMonth() + 1, 0);
+  const r = await fetch(`/api/availability?emp=${encodeURIComponent(EMP)}&from=${iso(first)}&to=${iso(new Date(last.getTime() + 60*864e5))}`, {cache: 'no-store'});
+  if (!r.ok) { toast('Could not load — check your connection', true); return; }
+  const d = await r.json(); Object.assign(data, d.days);
+  render();
+}
+
+function render(){
+  const y = view.getFullYear(), m = view.getMonth();
+  q('#monthName').textContent = view.toLocaleDateString('en-AU', {month: 'long', year: 'numeric'});
+  const thisMonth = new Date(TODAY + 'T00:00:00'); thisMonth.setDate(1);
+  q('#prev').disabled = !OFFICE && view <= thisMonth;
+  const lead = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+  let h = '';
+  for (let i = 0; i < lead; i++) h += '<div class="cd blank"></div>';
+  for (let n = 1; n <= days; n++) {
+    const k = iso(new Date(y, m, n)), s = data[k] || [];
+    const cls = ['cd', k < TODAY ? 'past' : '', k === TODAY ? 'today' : '', s.length ? 'has' : ''].join(' ');
+    h += `<div class="${cls}" data-k="${k}" role="button" tabindex="0" aria-label="${k}: ${s.length ? s.join(', ') : 'not available'}"><div class="n">${n}</div><div class="dots">${SLOTS.map(x => s.includes(x) ? `<svg class="ic ${x}"><use href="#i-${x}"/></svg>` : '').join('')}</div></div>`;
+  }
+  q('#cal').innerHTML = h;
+  q('#cal').querySelectorAll('.cd[data-k]').forEach(el => {
+    el.onclick = () => open(el.dataset.k);
+    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(el.dataset.k); } };
+  });
+  // Next 14 days summary
+  const t0 = new Date(TODAY + 'T00:00:00'); let marked = 0, cnt = {morning: 0, day: 0, night: 0};
+  for (let i = 0; i < 14; i++) { const s = data[iso(new Date(t0.getTime() + i*864e5))] || []; if (s.length) marked++; s.forEach(x => cnt[x]++); }
+  q('#summary').innerHTML = `<span>Next 14 days: <b>${marked}</b> day${marked === 1 ? '' : 's'} available</span><span>Morning <b>${cnt.morning}</b> · Day <b>${cnt.day}</b> · Night <b>${cnt.night}</b></span>`;
+}
+
+function open(k){
+  if (k < TODAY && !OFFICE) { toast('Past days are locked — ask the office to change them', true); return; }
+  editing = k; picked = [...(data[k] || [])];
+  const d = new Date(k + 'T00:00:00');
+  q('#sheetTitle').textContent = d.toLocaleDateString('en-AU', {weekday: 'long', day: 'numeric', month: 'long'});
+  q('#repeatLbl').textContent = `Same for every ${DAYNAMES[d.getDay()]} (next 8 weeks)`;
+  q('#repeat').checked = false;
+  paint(); q('#sheetBg').classList.add('show'); q('#sheet').classList.add('show');
+}
+function close(){ q('#sheetBg').classList.remove('show'); q('#sheet').classList.remove('show'); editing = null; }
+function paint(){ document.querySelectorAll('.slot').forEach(b => b.classList.toggle('on', picked.includes(b.dataset.s))); }
+document.querySelectorAll('.slot').forEach(b => b.onclick = () => {
+  const s = b.dataset.s; picked = picked.includes(s) ? picked.filter(x => x !== s) : [...picked, s]; paint();
+});
+
+async function save(slots){
+  if (!editing) return;
+  const days = {}, base = new Date(editing + 'T00:00:00');
+  const weeks = q('#repeat').checked ? 8 : 1;
+  for (let w = 0; w < weeks; w++) days[iso(new Date(base.getTime() + w*7*864e5))] = slots;
+  const btn = q('#btnSave'); btn.disabled = true;
+  try {
+    const r = await fetch('/api/availability', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({emp: EMP, days})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Could not save — try again');
+    Object.entries(days).forEach(([k, v]) => { if (v.length) data[k] = v; else delete data[k]; });
+    close(); render(); toast(weeks > 1 ? `Saved for ${weeks} weeks` : 'Saved');
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+q('#btnSave').onclick = () => save(SLOTS.filter(s => picked.includes(s)));
+q('#btnClear').onclick = () => save([]);
+q('#sheetBg').onclick = close;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+q('#prev').onclick = () => { view.setMonth(view.getMonth() - 1); load(); };
+q('#next').onclick = () => { view.setMonth(view.getMonth() + 1); load(); };
+load();
+</script>
+</body>
+</html>
