@@ -139,7 +139,7 @@ def test_staff_app_asks_before_short_submit_and_office_sees_flag():
 def test_roster_page(admin, anon):
     assert anon.get('/roster').status_code == 302
     html = admin.get('/roster').get_data(as_text=True)
-    assert 'Weekly Roster' in html and '/api/sites' in html and 'Overnight' in html
+    assert 'Roster' in html and '/api/roster' in html and 'Month' in html and 'Week' in html
 
 
 def test_last_nights_morning_records_do_not_count_for_tonight(clock, admin, employee, night_store):
