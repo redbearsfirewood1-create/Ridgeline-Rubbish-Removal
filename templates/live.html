@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add('embed');</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live map · Ridgeline</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #050505; color: #f2f2f2; min-height: 100dvh; }
+:root { --mono: ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Roboto Mono",monospace; --g: #5ccf6a; --g-rgb: 92,207,106;
+        --late: #ff6b5e; --due: #f2b84b; --on: #4c9dff; --up: #8a8a8a; --done: #5ccf6a; }
+body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background: radial-gradient(1000px 500px at 80% -10%, rgba(var(--g-rgb),.09), transparent 60%),
+    linear-gradient(rgba(var(--g-rgb),.035) 1px, transparent 1px) 0 0/44px 44px,
+    linear-gradient(90deg, rgba(var(--g-rgb),.035) 1px, transparent 1px) 0 0/44px 44px; }
+.topbar { background: rgba(6,6,6,.85); border-bottom: 1px solid rgba(var(--g-rgb),.18); padding: 0 18px; height: 56px;
+          display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 1000; }
+.topbar-logo img { height: 34px; }
+.btn-back { color: #ddd; text-decoration: none; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 10px; border: 1px solid rgba(var(--g-rgb),.25); }
+.topbar-title { font-size: 16px; font-weight: 800; flex: 1; }
+.clock { font: 600 13px var(--mono); color: #cfcfcf; letter-spacing: .5px; }
+.wrap { padding: 20px 22px 30px; max-width: 1500px; margin: 0 auto; }
+.eyebrow { font: 600 10.5px var(--mono); letter-spacing: 2.4px; text-transform: uppercase; color: rgba(var(--g-rgb),.9); display: flex; align-items: center; gap: 8px; }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--g); display: inline-block; animation: p 1.8s infinite; }
+@keyframes p { 0%{box-shadow:0 0 0 0 rgba(var(--g-rgb),.55)} 70%{box-shadow:0 0 0 9px rgba(var(--g-rgb),0)} 100%{box-shadow:0 0 0 0 rgba(var(--g-rgb),0)} }
+h1 { font-size: 24px; font-weight: 800; margin: 6px 0 16px; letter-spacing: -.2px; }
+.counts { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
+.cnt { background: linear-gradient(180deg, rgba(255,255,255,.035), transparent 40%), rgba(16,16,16,.8); border: 1px solid rgba(var(--g-rgb),.16);
+       border-radius: 14px; padding: 12px 14px; cursor: pointer; transition: border-color .15s; }
+.cnt:hover, .cnt.on { border-color: rgba(var(--g-rgb),.5); }
+.cnt .k { font: 600 10px var(--mono); letter-spacing: 1.6px; text-transform: uppercase; color: #a6a6a6; display: flex; align-items: center; gap: 7px; }
+.cnt .k i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.cnt .v { font: 700 28px/1.2 var(--mono); margin-top: 6px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); gap: 16px; }
+.panel { background: rgba(14,14,14,.82); border: 1px solid rgba(var(--g-rgb),.16); border-radius: 14px; overflow: hidden; position: relative; }
+#map { height: calc(100dvh - 260px); min-height: 420px; }
+.list { max-height: calc(100dvh - 260px); min-height: 420px; overflow-y: auto; }
+.list-h { display: flex; justify-content: space-between; align-items: center; padding: 13px 16px; border-bottom: 1px solid rgba(255,255,255,.06); position: sticky; top: 0; background: rgba(12,12,12,.95); z-index: 2; }
+.list-h b { font-size: 14px; }
+.list-h span { font: 600 10.5px var(--mono); color: #8a8a8a; letter-spacing: 1px; }
+.row { display: grid; grid-template-columns: 12px 1fr auto; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05); cursor: pointer; }
+.row:hover { background: rgba(var(--g-rgb),.05); }
+.row .dot { width: 10px; height: 10px; border-radius: 50%; }
+.row .n { font-weight: 700; font-size: 14px; }
+.row .s { font-size: 12px; color: #a0a0a0; margin-top: 2px; }
+.row .t { font: 600 12px var(--mono); color: #cfcfcf; text-align: right; }
+.chip { display: inline-block; font: 700 9.5px var(--mono); letter-spacing: 1px; text-transform: uppercase; padding: 3px 7px; border-radius: 20px; border: 1px solid; margin-top: 4px; }
+.empty { padding: 40px 20px; text-align: center; color: #8a8a8a; font-size: 13px; }
+.note { font: 600 11px var(--mono); color: #8a8a8a; padding: 10px 16px; }
+.st-late { color: var(--late); } .st-due { color: var(--due); } .st-on_site { color: var(--on); } .st-upcoming { color: var(--up); } .st-done { color: var(--done); }
+.bg-late { background: var(--late); } .bg-due { background: var(--due); } .bg-on_site { background: var(--on); } .bg-upcoming { background: var(--up); } .bg-done { background: var(--done); }
+.pin { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid; background: rgba(0,0,0,.75); }
+.pin i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+.pin.pulse-ring { animation: ring 1.6s infinite; }
+@keyframes ring { 0%{box-shadow:0 0 0 0 currentColor} 70%{box-shadow:0 0 0 10px rgba(0,0,0,0)} 100%{box-shadow:0 0 0 0 rgba(0,0,0,0)} }
+.leaflet-container { background: #0b0b0b !important; font-family: inherit !important; }
+.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.8) contrast(.92) saturate(.35); }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #121212 !important; color: #f2f2f2 !important; border: 1px solid rgba(var(--g-rgb),.3); }
+.pop b { font-size: 14px; } .pop div { font-size: 12px; color: #bbb; margin-top: 3px; }
+/* Embedded on the desktop Overview page */
+html.embed body::before, html.embed .topbar, html.embed .eyebrow, html.embed h1 { display: none; }
+html.embed body { background: transparent !important; }
+html.embed .wrap { padding: 0; max-width: none; }
+html.embed #map, html.embed .list { height: 470px; min-height: 0; max-height: 470px; }
+@media (max-width: 900px) {
+  .grid { grid-template-columns: 1fr; }
+  .counts { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  #map { height: 52dvh; min-height: 300px; } .list { max-height: none; min-height: 0; }
+  .wrap { padding: 14px 12px 30px; }
+}
+</style>
+{% include '_pwa.html' %}
+</head>
+<body>
+<div class="topbar">
+  <a href="/home" class="btn-back">← Home</a>
+  <a href="/home" class="topbar-logo"><img src="/static/logo-mark.png" alt="Ridgeline"></a>
+  <div class="topbar-title">Live map</div>
+  <div class="clock" id="clock"></div>
+</div>
+<div class="wrap">
+  <div class="eyebrow"><span class="pulse"></span>Live operations · refreshes every 30 s</div>
+  <h1 id="headline">Tonight's sites</h1>
+  <div class="counts" id="counts">
+    <div class="cnt" data-f="late"><div class="k"><i class="bg-late"></i>Late</div><div class="v st-late" id="c-late">–</div></div>
+    <div class="cnt" data-f="due"><div class="k"><i class="bg-due"></i>Due now</div><div class="v st-due" id="c-due">–</div></div>
+    <div class="cnt" data-f="on_site"><div class="k"><i class="bg-on_site"></i>On site</div><div class="v st-on_site" id="c-on_site">–</div></div>
+    <div class="cnt" data-f="upcoming"><div class="k"><i class="bg-upcoming"></i>Upcoming</div><div class="v" id="c-upcoming">–</div></div>
+    <div class="cnt" data-f="done"><div class="k"><i class="bg-done"></i>Cleaned</div><div class="v st-done" id="c-done">–</div></div>
+  </div>
+  <div class="grid">
+    <div class="panel"><div id="map"></div></div>
+    <div class="panel list" id="list"><div class="empty">Loading tonight's sites…</div></div>
+  </div>
+</div>
+<script>
+const LABEL = {late:'Late — no check-in', due:'Due — not checked in yet', on_site:'On site now', upcoming:'Upcoming', done:'Cleaned'};
+const COLOR = {late:'#ff6b5e', due:'#f2b84b', on_site:'#4c9dff', upcoming:'#8a8a8a', done:'#5ccf6a'};
+let map = null, markers = {}, filter = '', lastData = null, fitted = false;
+
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function hm(iso){ if(!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}); }
+function times(s){ return s.start_time ? s.start_time + (s.finish_time ? '–' + s.finish_time : '') : 'No time set'; }
+function tick(){ document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Australia/Sydney'}) + ' AEDT'; }
+setInterval(tick, 1000); tick();
+
+function crewLine(s){
+  if (!s.crew.length) return s.state === 'upcoming' ? 'Starts ' + (s.start_time || 'today') : 'Nobody checked in';
+  return s.crew.map(c => esc(c.name) + (c.finished ? ' · done ' + hm(c.finished) : ' · in ' + hm(c.arrived))).join(', ');
+}
+
+function pinIcon(state){
+  const ring = (state === 'late' || state === 'on_site') ? ' pulse-ring' : '';
+  return L.divIcon({className:'', iconSize:[30,30], iconAnchor:[15,15],
+    html:`<div class="pin${ring}" style="border-color:${COLOR[state]};color:${COLOR[state]}"><i style="background:${COLOR[state]}"></i></div>`});
+}
+
+function render(d){
+  lastData = d;
+  for (const k of ['late','due','on_site','upcoming','done']) document.getElementById('c-'+k).textContent = d.counts[k] ?? 0;
+  const total = d.sites.length;
+  document.getElementById('headline').textContent = total ? `${total} site${total===1?'':'s'} on tonight · ${d.counts.done} cleaned` : 'No sites on right now';
+  const rows = d.sites.filter(s => !filter || s.state === filter);
+  const list = document.getElementById('list');
+  list.innerHTML = `<div class="list-h"><b>${filter ? LABEL[filter] : 'All sites'}</b><span>${rows.length} SHOWN</span></div>` +
+    (rows.length ? rows.map(s => `<div class="row" data-id="${esc(s.id)}">
+        <span class="dot bg-${s.state}"></span>
+        <div><div class="n">${esc(s.name)}</div><div class="s">${crewLine(s)}</div>
+          <span class="chip st-${s.state}">${LABEL[s.state]}</span></div>
+        <div class="t">${esc(times(s))}${s.overnight ? '<br><span style="color:#8a8a8a">overnight</span>' : ''}</div></div>`).join('')
+      : '<div class="empty">Nothing here.</div>') +
+    (d.unmapped ? `<div class="note">${d.unmapped} site(s) not on the map yet — add or check the address on the Sites page.</div>` : '');
+  list.querySelectorAll('.row').forEach(r => r.onclick = () => { const m = markers[r.dataset.id]; if (m && map) { map.setView(m.getLatLng(), 14); m.openPopup(); } });
+
+  if (!map) return;
+  const seen = new Set(), pts = [];
+  d.sites.forEach(s => {
+    if (s.lat == null) return;
+    seen.add(s.id); pts.push([s.lat, s.lng]);
+    const pop = `<div class="pop"><b>${esc(s.name)}</b><div>${esc(times(s))} · <span style="color:${COLOR[s.state]}">${LABEL[s.state]}</span></div><div>${crewLine(s)}</div><div>${esc(s.address)}</div></div>`;
+    if (markers[s.id]) { markers[s.id].setLatLng([s.lat, s.lng]).setIcon(pinIcon(s.state)).setPopupContent(pop); }
+    else markers[s.id] = L.marker([s.lat, s.lng], {icon: pinIcon(s.state)}).bindPopup(pop).addTo(map);
+    markers[s.id].setOpacity(!filter || s.state === filter ? 1 : .25);
+  });
+  Object.keys(markers).forEach(id => { if (!seen.has(id)) { map.removeLayer(markers[id]); delete markers[id]; } });
+  if (!fitted && pts.length) { map.fitBounds(pts, {padding:[40,40], maxZoom: 13}); fitted = true; }
+}
+
+async function load(){
+  try { const r = await fetch('/api/live-map', {cache:'no-store'}); if (r.ok) render(await r.json()); } catch(e) {}
+}
+document.querySelectorAll('.cnt').forEach(c => c.onclick = () => {
+  filter = filter === c.dataset.f ? '' : c.dataset.f;
+  document.querySelectorAll('.cnt').forEach(x => x.classList.toggle('on', x.dataset.f === filter));
+  if (lastData) render(lastData);
+});
+(function(){
+  const s = document.createElement('script');
+  s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.crossOrigin = '';
+  s.onload = () => {
+    map = L.map('map', {zoomControl: true, attributionControl: true}).setView([-33.80, 150.95], 10);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
+    if (lastData) render(lastData);
+  };
+  document.head.appendChild(s);
+  load(); setInterval(load, 30000);
+})();
+</script>
+</body>
+</html>

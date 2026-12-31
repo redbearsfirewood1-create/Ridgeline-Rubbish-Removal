@@ -164,6 +164,22 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 .tile.tile-sm .tile-icon{font-size:20px;}
 .tile.tile-sm .tile-label{font-size:13px;}
 @media(max-width:600px){.today{grid-template-columns:repeat(2,1fr);}}
+.tile.tile-live{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:left;}
+.tile.tile-live .tile-icon{margin:0;}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4caf50;margin-left:6px;vertical-align:middle;animation:rl-bounce 1.6s ease-in-out infinite;}
+/* Desktop view: the sidebar is the menu, so the overview becomes a live ops board */
+html.desk .hero{text-align:left;max-width:1240px;margin:0 auto;padding:30px 24px 18px;}
+html.desk .hero::before{content:"Live operations";display:block;font:600 10.5px var(--mono);letter-spacing:2.4px;text-transform:uppercase;color:rgba(var(--accent-rgb),.85);margin-bottom:6px;}
+html.desk .hero-title{font-size:28px;}
+html.desk .today{max-width:1240px;padding:0 24px;gap:14px;}
+html.desk .today-card{text-align:left;padding:16px 18px;}
+html.desk .today-val{font-size:30px;}
+html.desk .tiles{max-width:1240px;display:block;padding:0 24px 40px;}
+html.desk .tiles > a.tile, html.desk .tiles > .group-title, html.desk .tiles > .tile-map{display:none !important;}
+.desk-ops{max-width:1240px;margin:0 auto 16px;padding:0 24px;}
+.desk-ops-h{display:flex;justify-content:space-between;align-items:center;margin:4px 0 10px;}
+.desk-ops-h a{color:#cfcfcf;font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--edge);border-radius:9px;padding:6px 12px;}
+.desk-ops iframe{width:100%;height:600px;border:0;border-radius:14px;background:transparent;display:block;}
 </style>
 {% set pwa_hint = true %}{% include '_pwa.html' %}
 </head>
@@ -184,13 +200,22 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 
 <!-- Today: what needs attention right now (each card opens the page behind it) -->
 <div class="today" id="today">
-  <a href="/monitor" class="today-card"><div class="today-val" id="tStores">—</div><div class="today-lbl">Stores on now</div><div class="today-sub" id="tStoresSub"></div></a>
+  <a href="/live" class="today-card"><div class="today-val" id="tStores">—</div><div class="today-lbl">Stores on now</div><div class="today-sub" id="tStoresSub"></div></a>
   <a href="/monitor" class="today-card" id="tCheckCard"><div class="today-val" id="tChecked">—</div><div class="today-lbl">Checked in</div><div class="today-sub" id="tCheckedSub"></div></a>
   <a href="/checklists" class="today-card" id="tDoneCard"><div class="today-val" id="tDone">—</div><div class="today-lbl">Cleans done</div><div class="today-sub" id="tDoneSub"></div></a>
   <a href="/invoices?filter=overdue" class="today-card" id="tOverCard"><div class="today-val" id="tOver">—</div><div class="today-lbl">Overdue invoices</div><div class="today-sub" id="tOverSub"></div></a>
 </div>
 
+<div class="desk-ops desk-only">
+  <div class="desk-ops-h"><span class="eyebrow"><span class="pulse"></span>Live map · tonight's sites</span><a href="/live">Full screen →</a></div>
+  <iframe src="about:blank" data-src="/live?embed=1" title="Live map" loading="lazy" id="deskMap"></iframe>
+</div>
 <div class="tiles">
+  <a href="/live" class="tile tile-live">
+    <div class="tile-icon">{{ icon("pin") }}</div>
+    <div><div class="tile-label">Live Map <span class="live-dot"></span></div>
+    <div class="tile-sub">Every site tonight — late, on site, cleaned</div></div>
+  </a>
   <a href="/sites" class="tile">
     <div class="tile-icon">{{ icon("store") }}</div>
     <div class="tile-label">Sites</div>
@@ -261,6 +286,7 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100dvh; 
 </div>
 
 <script>
+if (document.documentElement.classList.contains('desk')) { const f = document.getElementById('deskMap'); if (f) f.src = f.dataset.src; }
 function fmtMins(m) {
   if (m == null) return '—';
   if (m < 60) return m + 'm';

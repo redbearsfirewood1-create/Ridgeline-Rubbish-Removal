@@ -1,0 +1,63 @@
+{# Desktop view sidebar (DFS-style). Only included when the Desktop button was used to sign in
+   and the office (admin) is signed in. Built by script so no page template needs to change. #}
+<script>
+(function(){
+  var I = {
+    home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+    map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+    radar:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+    store:'<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9h16v11H4z"/><path d="M10 20v-6h4v6"/>',
+    cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    check:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 13l2 2 4-4"/>',
+    team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5 6.5-5s5.7 1.5 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.4 0 4 1.3 4.6 4"/>',
+    client:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    inv:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+    chart:'<path d="M4 20h16"/><path d="M7 16V10M12 16V5M17 16v-4"/>',
+    card:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/>',
+    plus:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 8v8M8 12h8"/>',
+    folder:'<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
+    route:'<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a4 4 0 000-8h-4a4 4 0 010-8h6"/>',
+    truck:'<path d="M2 6h11v10H2zM13 10h4l4 4v2h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+    user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'
+  };
+  var NAV = [
+    ['Overview','/home','home'], ['Live map','/live','map'], ['Live monitor','/monitor','radar'],
+    'Cleaning', ['Sites','/sites','store'], ['Roster','/roster','cal'], ['Checklists','/checklists','check'], ['Staff','/employees','team'],
+    'Clients & money', ['Clients','/clients','client'], ['Invoices','/invoices','inv'], ['Dashboard','/dashboard','chart'], ['Expenses','/expenses','card'],
+    'Rubbish removal', ['New quote','/quote','plus'], ['Jobs','/quotes','folder'], ['Schedule','/schedule','cal'], ['Route','/route','route']
+  ];
+  function build(){
+    if (document.querySelector('.dk-side') || window.self !== window.top) return;   // never inside an embedded panel
+    var here = location.pathname, html = '';
+    NAV.forEach(function(it){
+      if (typeof it === 'string') { html += '<div class="dk-group">' + it + '</div>'; return; }
+      var on = (here === it[1] || (it[1] !== '/' && here.indexOf(it[1] + '/') === 0)) ? ' on' : '';
+      html += '<a class="' + on.trim() + '" href="' + it[1] + '"><svg viewBox="0 0 24 24">' + I[it[2]] + '</svg>' + it[0] + '</a>';
+    });
+    var a = document.createElement('aside');
+    a.className = 'dk-side';
+    a.innerHTML = '<a class="dk-brand" href="/home"><img src="/static/logo-mark.png" alt="Ridgeline"><span>Property care<br>control centre</span></a><nav class="dk-nav">' + html + '</nav>' +
+      '<div class="dk-foot"><span class="sys-live"><span class="pulse"></span>Live</span>' +
+      '<a class="dk-switch" href="/view/iphone?next=' + encodeURIComponent(here) + '" title="Switch to the iPhone layout">iPhone view</a>' +
+      '<a href="/logout">Sign out</a></div>';
+    document.body.insertBefore(a, document.body.firstChild);
+    document.documentElement.classList.add('has-side');
+    widen();
+  }
+  // Phone pages are built ~600px wide. On a desktop screen, let the main centred
+  // columns use the room (modals, fixed bars and anything marked data-keep-width are left alone).
+  function widen(){
+    var els = document.querySelectorAll('body > *, body > * > *');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.closest('.dk-side, .modal, .modal-bg, .modal-overlay, [data-keep-width]')) continue;
+      var cs = getComputedStyle(el), mw = parseFloat(cs.maxWidth);
+      if (cs.position === 'fixed' || cs.position === 'absolute' || isNaN(mw)) continue;
+      if (mw >= 420 && mw <= 820 && cs.marginLeft === cs.marginRight && parseFloat(cs.marginLeft) > 0) {
+        el.style.maxWidth = '1180px';
+      }
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+</script>

@@ -106,6 +106,11 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100vh;
 }
 /* ───────────────────────────────────────────────────────── */
 
+.view-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.view-pick .btn-view{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:0;width:100%}
+.view-pick .btn-view svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.view-pick .btn-desk{background:#0b0b0b !important;border:1px solid var(--brand) !important;color:#fff !important;box-shadow:0 0 18px var(--brand-soft) !important}
+.view-note{font-size:12px;color:#a0a0a0;text-align:center;margin-top:10px}
 </style>
 {% set pwa_hint = true %}{% include '_pwa.html' %}
 </head>
@@ -126,7 +131,14 @@ body { font-family: Arial, sans-serif; background: #0d0d0d; min-height: 100vh;
       <label>Password</label>
       <input type="password" name="password" autocomplete="current-password">
     </div>
-    <button type="submit" class="btn-login">Sign In</button>
+    <div class="view-pick">
+      {# Two ways in: the phone layout, or the DFS-style desktop view. The last one used comes first. #}
+      {% set _desk_first = request.cookies.get('view') == 'desktop' %}
+      {% if _desk_first %}<button type="submit" name="view" value="desktop" class="btn-login btn-view btn-desk"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Desktop</button>{% endif %}
+      <button type="submit" name="view" value="iphone" class="btn-login btn-view"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg>iPhone</button>
+      {% if not _desk_first %}<button type="submit" name="view" value="desktop" class="btn-login btn-view btn-desk"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Desktop</button>{% endif %}
+    </div>
+    <p class="view-note">Sign in to the phone layout or the desktop control centre.</p>
   </form>
 </div>
 </body>
