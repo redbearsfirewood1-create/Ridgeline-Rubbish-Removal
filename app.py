@@ -1228,17 +1228,20 @@ def _sites_in_view(now=None):
         with open(SITES_CONFIG_FILE) as f: scfg = json.load(f)
     except: scfg = {}
     default = {'assigned_days': _DAY_NAMES, 'assigned_employees': [], 'enabled': True}
+    ovr = _load_overrides()
     carried, normal = [], []
     for sid, t in get_templates().items():
         cfg = all_cfg.get(sid, default)
         sc  = scfg.get(sid, {})
-        if (_is_overnight(sc) and _overnight_still_running(sc, now)
-                and _site_runs_on(sc, cfg, _DAY_NAMES[yday.weekday()], yday.isoformat())):
-            carried.append({'sid': sid, 't': t, 'cfg': cfg, 'sc': sc, 'carried': True,
-                            'shift_date': yday.isoformat(), 'shift_day': _DAY_NAMES[yday.weekday()]})
-            continue
-        if _site_runs_on(sc, cfg, _DAY_NAMES[today.weekday()], today.isoformat()):
-            normal.append({'sid': sid, 't': t, 'cfg': cfg, 'sc': sc, 'carried': False,
+        if _is_overnight(sc) and _overnight_still_running(sc, now):
+            y_runs, y_crew, _ = _plan_for(sid, sc, cfg, yday.isoformat(), _DAY_NAMES[yday.weekday()], ovr)
+            if y_runs:
+                carried.append({'sid': sid, 't': t, 'cfg': cfg, 'sc': sc, 'carried': True, 'crew': y_crew,
+                                'shift_date': yday.isoformat(), 'shift_day': _DAY_NAMES[yday.weekday()]})
+                continue
+        runs, crew, _ = _plan_for(sid, sc, cfg, today.isoformat(), _DAY_NAMES[today.weekday()], ovr)
+        if runs:
+            normal.append({'sid': sid, 't': t, 'cfg': cfg, 'sc': sc, 'carried': False, 'crew': crew,
                            'shift_date': today.isoformat(), 'shift_day': _DAY_NAMES[today.weekday()]})
     return carried + normal
 
@@ -1498,6 +1501,287 @@ def api_availability_team():
                        'days': {d: v for d, v in allav.get(e['id'], {}).items() if a <= d <= b}} for e in emps],
     })
 
+# ── Roster: weekly pattern + per-date changes, availability clashes, staff notices ──
+# A site's weekly pattern (Active Days + crew) is the default. The office can change any single
+# date on the roster calendar: swap/add/remove cleaners, take the site off that date, or run it on
+# an extra date. Those changes live in roster_overrides.json:  {site_id: {'YYYY-MM-DD': {'crew': [...]} | {'off': True}}}
+ROSTER_OVR_FILE = os.path.join(DATA_DIR, 'roster_overrides.json')
+NOTICES_FILE    = os.path.join(DATA_DIR, 'notices.json')
+_roster_lock    = threading.Lock()
+from sms import SMS
+sms = SMS(log_path=os.path.join(DATA_DIR, 'sms_log.json'))
+
+def _load_overrides():
+    d = load_json(ROSTER_OVR_FILE)
+    return d if isinstance(d, dict) else {}
+
+def _plan_for(sid, sc, cfg, date_str, day_abbr, ovr=None):
+    """(runs, crew, changed) for one site on one date. crew [] = all staff, ['none'] = nobody needed."""
+    if not cfg.get('enabled', True):
+        return False, [], False
+    o = (ovr if ovr is not None else _load_overrides()).get(sid, {}).get(date_str)
+    if o is not None:
+        if o.get('off'):
+            return False, [], True
+        return True, list(o.get('crew', [])), True
+    return _site_runs_on(sc, cfg, day_abbr, date_str), list(cfg.get('assigned_employees', [])), False
+
+def _site_band(sc):
+    """Which availability slot a shift needs, from its start time (None if no time set)."""
+    hm = _hm(sc.get('start_time', ''))
+    if not hm: return None
+    h = hm[0]
+    return 'morning' if 5 <= h < 11 else 'day' if 11 <= h < 17 else 'night'
+
+def _clashes(crew, band, date_str, avail):
+    """Crew members who haven't marked themselves available for this shift."""
+    if not band: return []
+    return [e for e in crew if e != 'none' and band not in avail.get(e, {}).get(date_str, [])]
+
+def _load_notices():
+    d = load_json(NOTICES_FILE)
+    return d if isinstance(d, list) else []
+
+def _nice_day(date_str):
+    try:    return datetime.strptime(date_str, '%Y-%m-%d').strftime('%a %-d %b')
+    except Exception: return date_str
+
+def _fmt_shift(sc):
+    def f(t):
+        hm = _hm(t)
+        return f"{(hm[0] % 12) or 12}:{hm[1]:02d} {'pm' if hm[0] >= 12 else 'am'}" if hm else ''
+    a, b = f(sc.get('start_time', '')), f(sc.get('finish_time', ''))
+    return f'{a}–{b}' if a and b else a
+
+def _notify(emps_by_id, emp_id, kind, site_name, date_str, shift, channels, base_url):
+    """Record an in-app notice and (optionally) email / text the cleaner. Never raises."""
+    emp   = emps_by_id.get(emp_id) or {}
+    first = (emp.get('name') or 'there').split()[0]
+    link  = (base_url or '').rstrip('/') + '/my-roster'
+    when  = (_nice_day(date_str) + (f', {shift}' if shift else '')) if date_str else ''
+    if kind == 'assigned':
+        text = f"Hi {first}, you've been rostered on {site_name} — {when}. Please check your roster in the Ridgeline app: {link}"
+    elif kind == 'removed':
+        text = f"Hi {first}, you're no longer rostered on {site_name} — {_nice_day(date_str)}. Check your roster: {link}"
+    elif kind == 'pattern':
+        text = f"Hi {first}, you've been added to the regular crew for {site_name}. Please check your roster in the Ridgeline app: {link}"
+    else:
+        text = f"Hi {first}, you've been taken off the regular crew for {site_name}. Check your roster: {link}"
+    n = {'id': uuid.uuid4().hex[:12], 'emp_id': emp_id, 'kind': kind, 'site_name': site_name,
+         'date': date_str or '', 'shift': shift or '', 'text': text,
+         'created_at': sydney_now().isoformat(timespec='seconds'), 'seen_at': '',
+         'email': '', 'sms': ''}
+    if channels.get('email'):
+        if not emp.get('email'):            n['email'] = 'no email on file'
+        elif not mailer.is_configured():    n['email'] = 'email not set up'
+        else:
+            try:
+                mailer.send(emp['email'], f'Roster update — {site_name}', text, kind='roster'); n['email'] = 'sent'
+            except Exception as e:
+                n['email'] = f'failed: {e}'[:120]
+    if channels.get('sms'):
+        if not emp.get('mobile'):           n['sms'] = 'no mobile on file'
+        elif not sms.provider:              n['sms'] = 'text from your phone'
+        else:                               n['sms'] = 'sent' if sms.send(emp['mobile'], text, kind='roster') else 'failed'
+    return n
+
+def _save_notices(new):
+    if not new: return
+    with _roster_lock:
+        alln = (new + _load_notices())[:3000]
+        save_json(NOTICES_FILE, alln)
+
+def _roster_range(args):
+    from datetime import timedelta
+    today = sydney_now().date()
+    start = _avail_date(args.get('from')) or (today - timedelta(days=today.weekday()))
+    end   = _avail_date(args.get('to')) or (start + timedelta(days=6))
+    if end < start or (end - start).days > 62:
+        end = start + timedelta(days=6)
+    return start, end
+
+@app.route('/api/roster')
+@login_required
+def api_roster():
+    """Every site-date in a range with its crew, changes, availability clashes and 'seen' ticks."""
+    from datetime import timedelta
+    start, end = _roster_range(request.args)
+    try:
+        with open(SITES_CONFIG_FILE) as f: scfg = json.load(f)
+    except Exception: scfg = {}
+    all_cfg, ovr, avail = load_all_site_configs(), _load_overrides(), _load_availability()
+    default = {'assigned_days': _DAY_NAMES, 'assigned_employees': [], 'enabled': True}
+    seen = {}
+    for n in reversed(_load_notices()):                       # oldest -> newest, newest wins
+        if n.get('kind') == 'assigned':
+            seen[(n['emp_id'], n.get('site_id', ''), n['date'])] = bool(n.get('seen_at'))
+    sites, cells = [], {}
+    today_s = sydney_now().date().isoformat()
+    for sid, t in get_templates().items():
+        sc, cfg = scfg.get(sid, {}), all_cfg.get(sid, default)
+        band = _site_band(sc)
+        sites.append({'id': sid, 'name': t['name'], 'address': sc.get('address', ''), **_shift_times(sc),
+                      'band': band, 'is_adhoc': bool(sc.get('is_adhoc')), 'enabled': cfg.get('enabled', True),
+                      'pattern_days': cfg.get('assigned_days', _DAY_NAMES), 'pattern_crew': cfg.get('assigned_employees', [])})
+        d = start
+        while d <= end:
+            ds = d.isoformat()
+            runs, crew, changed = _plan_for(sid, sc, cfg, ds, _DAY_NAMES[d.weekday()], ovr)
+            if runs:
+                cells.setdefault(ds, []).append({
+                    'sid': sid, 'crew': crew, 'changed': changed,
+                    'clash': _clashes(crew, band, ds, avail) if ds >= today_s else [],   # past shifts aren't flagged
+                    'seen': {e: seen.get((e, sid, ds)) for e in crew if e != 'none'}})
+            elif changed:
+                cells.setdefault(ds, []).append({'sid': sid, 'off': True, 'changed': True, 'crew': [], 'clash': [], 'seen': {}})
+            d += timedelta(days=1)
+    for ds in cells:
+        cells[ds].sort(key=lambda c: next((s.get('start_time') or '99') for s in sites if s['id'] == c['sid']))
+    emps = sorted((e for e in load_json(EMPLOYEES_FILE) if e.get('active', True)), key=lambda e: e.get('name', '').lower())
+    a, b = start.isoformat(), end.isoformat()
+    return jsonify({
+        'from': a, 'to': b, 'today': sydney_now().date().isoformat(), 'sites': sites, 'cells': cells,
+        'employees': [{'id': e['id'], 'name': e.get('name', ''), 'has_email': bool(e.get('email')),
+                       'has_mobile': bool(e.get('mobile'))} for e in emps],
+        'avail': {e['id']: {k: v for k, v in avail.get(e['id'], {}).items() if a <= k <= b} for e in emps},
+        'channels': {'email': mailer.is_configured(), 'sms_auto': bool(sms.provider)},
+    })
+
+@app.route('/api/roster/<site_id>/<date_str>', methods=['PUT'])
+@login_required
+def api_roster_set(site_id, date_str):
+    """Change one site on one date. Body: {crew:[ids]} | {off:true} | {reset:true}, plus notify:{email,sms}."""
+    templates = get_templates()
+    if site_id not in templates:
+        return jsonify({'error': 'Unknown site'}), 404
+    d = _avail_date(date_str)
+    if not d:
+        return jsonify({'error': 'Bad date'}), 400
+    body = request.get_json(silent=True) or {}
+    emps = {e['id']: e for e in load_json(EMPLOYEES_FILE)}
+    try:
+        with open(SITES_CONFIG_FILE) as f: sc = json.load(f).get(site_id, {})
+    except Exception: sc = {}
+    cfg = load_all_site_configs().get(site_id, {'assigned_days': _DAY_NAMES, 'assigned_employees': [], 'enabled': True})
+    if not cfg.get('enabled', True):
+        return jsonify({'error': 'This site is switched off — turn it on in Sites first'}), 400
+    day = _DAY_NAMES[d.weekday()]
+    if body.get('reset'):
+        new = None
+    elif body.get('off'):
+        new = {'off': True}
+    else:
+        crew = body.get('crew')
+        if not isinstance(crew, list) or any(not isinstance(x, str) for x in crew):
+            return jsonify({'error': 'Pick the crew'}), 400
+        crew = list(dict.fromkeys(crew))
+        if crew != ['none'] and any(x not in emps for x in crew):
+            return jsonify({'error': 'Unknown cleaner'}), 400
+        new = {'crew': crew}
+    with _roster_lock:
+        ovr = _load_overrides()
+        b_runs, b_crew, _ = _plan_for(site_id, sc, cfg, date_str, day, ovr)
+        site_ovr = ovr.setdefault(site_id, {})
+        if new is None: site_ovr.pop(date_str, None)
+        else:           site_ovr[date_str] = new
+        if not site_ovr: ovr.pop(site_id, None)
+        save_json(ROSTER_OVR_FILE, ovr)
+        a_runs, a_crew, _ = _plan_for(site_id, sc, cfg, date_str, day, ovr)
+    real = lambda c, r: {x for x in c if x != 'none'} if r else set()
+    added, removed = real(a_crew, a_runs) - real(b_crew, b_runs), real(b_crew, b_runs) - real(a_crew, a_runs)
+    ch = body.get('notify') or {}
+    channels = {'email': bool(ch.get('email')), 'sms': bool(ch.get('sms'))}
+    name, shift = templates[site_id]['name'], _fmt_shift(sc)
+    notes = []
+    for e in sorted(added):
+        n = _notify(emps, e, 'assigned', name, date_str, shift, channels, request.host_url); n['site_id'] = site_id; notes.append(n)
+    for e in sorted(removed):
+        n = _notify(emps, e, 'removed', name, date_str, shift, channels, request.host_url); n['site_id'] = site_id; notes.append(n)
+    _save_notices(notes)
+    clash = _clashes(a_crew if a_runs else [], _site_band(sc), date_str, _load_availability())
+    return jsonify({
+        'ok': True, 'runs': a_runs, 'crew': a_crew,
+        'clash': [emps[e].get('name', '') for e in clash if e in emps],
+        'notified': [{'name': emps[n['emp_id']].get('name', ''), 'kind': n['kind'], 'email': n['email'], 'sms': n['sms']} for n in notes],
+        'sms_links': [{'name': emps[n['emp_id']].get('name', ''), 'mobile': emps[n['emp_id']].get('mobile', ''), 'text': n['text']}
+                      for n in notes if n['sms'] == 'text from your phone'],
+    })
+
+@app.route('/my-roster')
+def my_roster_page():
+    if not session.get('employee_id'):
+        return redirect(url_for('staff_login'))
+    emp = next((e for e in load_json(EMPLOYEES_FILE) if e['id'] == session['employee_id']), None)
+    if not emp:
+        return redirect(url_for('staff_login'))
+    return render_template('my_roster.html', emp=emp)
+
+@app.route('/api/my-roster')
+def api_my_roster():
+    """A cleaner's own shifts for the next 4 weeks, with notices and availability clashes."""
+    from datetime import timedelta
+    emp_id = session.get('employee_id')
+    if not emp_id:
+        if session.get('logged_in'):          # office with no cleaner signed in: nothing to show
+            return jsonify({'today': sydney_now().date().isoformat(), 'shifts': [], 'avail_days_next14': 0,
+                            'notices': [], 'unseen': 0})
+        return jsonify({'error': 'Not signed in'}), 401
+    today = sydney_now().date()
+    try:
+        with open(SITES_CONFIG_FILE) as f: scfg = json.load(f)
+    except Exception: scfg = {}
+    all_cfg, ovr, avail = load_all_site_configs(), _load_overrides(), _load_availability()
+    default = {'assigned_days': _DAY_NAMES, 'assigned_employees': [], 'enabled': True}
+    mine = avail.get(emp_id, {})
+    shifts = []
+    for i in range(28):
+        d = today + timedelta(days=i); ds = d.isoformat()
+        for sid, t in get_templates().items():
+            sc, cfg = scfg.get(sid, {}), all_cfg.get(sid, default)
+            runs, crew, changed = _plan_for(sid, sc, cfg, ds, _DAY_NAMES[d.weekday()], ovr)
+            if not runs or 'none' in crew or (crew and emp_id not in crew):
+                continue
+            band = _site_band(sc)
+            shifts.append({'date': ds, 'site_id': sid, 'site': t['name'], 'address': sc.get('address', ''),
+                           'shift': _fmt_shift(sc), 'start_time': sc.get('start_time', ''), 'band': band,
+                           'open': not crew, 'changed': changed,
+                           'clash': bool(band and crew and band not in mine.get(ds, []))})
+    shifts.sort(key=lambda x: (x['date'], x['start_time'] or '99'))
+    notices = [n for n in _load_notices() if n.get('emp_id') == emp_id][:20]
+    next14 = sum(1 for i in range(14) if mine.get((today + timedelta(days=i)).isoformat()))
+    return jsonify({'today': today.isoformat(), 'shifts': shifts, 'avail_days_next14': next14,
+                    'notices': [{k: n.get(k, '') for k in ('id', 'kind', 'site_name', 'date', 'shift', 'text', 'created_at', 'seen_at')} for n in notices],
+                    'unseen': sum(1 for n in notices if not n.get('seen_at'))})
+
+@app.route('/api/notices/<nid>/seen', methods=['POST'])
+def api_notice_seen(nid):
+    emp_id = session.get('employee_id')
+    if not emp_id and not session.get('logged_in'):
+        return jsonify({'error': 'Not signed in'}), 401
+    with _roster_lock:
+        allN = _load_notices()
+        n = next((x for x in allN if x.get('id') == nid), None)
+        if not n or (emp_id and not session.get('logged_in') and n.get('emp_id') != emp_id):
+            return jsonify({'error': 'Not found'}), 404
+        if not n.get('seen_at'):
+            n['seen_at'] = sydney_now().isoformat(timespec='seconds')
+            save_json(NOTICES_FILE, allN)
+    return jsonify({'ok': True})
+
+@app.route('/api/notices/seen-all', methods=['POST'])
+def api_notices_seen_all():
+    emp_id = session.get('employee_id')
+    if not emp_id:
+        return jsonify({'error': 'Not signed in'}), 401
+    now = sydney_now().isoformat(timespec='seconds')
+    with _roster_lock:
+        allN = _load_notices()
+        for n in allN:
+            if n.get('emp_id') == emp_id and not n.get('seen_at'):
+                n['seen_at'] = now
+        save_json(NOTICES_FILE, allN)
+    return jsonify({'ok': True})
+
 @app.route('/checklist')
 def checklist_home():
     emp_id   = session.get('employee_id','')
@@ -1553,6 +1837,7 @@ def api_create_employee():
         'name':   data.get('name','').strip(),
         'pin':    data.get('pin','').strip(),
         'mobile': data.get('mobile','').strip(),
+        'email':  data.get('email','').strip(),
         'active': True,
     }
     emps.append(emp)
@@ -1567,9 +1852,9 @@ def api_update_employee(eid):
     if idx is None: return ('Not found', 404)
     data = request.get_json()
     # Only update known fields to avoid overwriting photo accidentally
-    for key in ('name','pin','mobile','active'):
+    for key in ('name','pin','mobile','email','active'):
         if key in data:
-            emps[idx][key] = data[key]
+            emps[idx][key] = data[key].strip() if isinstance(data[key], str) else data[key]
     save_json(EMPLOYEES_FILE, emps)
     return jsonify(emps[idx])
 
@@ -1827,8 +2112,18 @@ def api_update_site(site_id):
     if data:
         cfg = load_all_site_configs()
         if site_id not in cfg: cfg[site_id] = {}
+        before = set(cfg[site_id].get('assigned_employees', [])) - {'none'}
         cfg[site_id].update(data)
         save_all_site_configs(cfg)
+        if isinstance(data.get('assigned_employees'), list):     # tell cleaners added/removed from the regular crew
+            after = set(data['assigned_employees']) - {'none'}
+            emps  = {e['id']: e for e in load_json(EMPLOYEES_FILE)}
+            name  = get_templates().get(site_id, {}).get('name', site_id)
+            notes = [dict(_notify(emps, e, 'pattern', name, '', '', {}, request.host_url), site_id=site_id)
+                     for e in sorted(after - before) if e in emps]
+            notes += [dict(_notify(emps, e, 'pattern_removed', name, '', '', {}, request.host_url), site_id=site_id)
+                      for e in sorted(before - after) if e in emps]
+            _save_notices(notes)
     return jsonify({'ok': True})
 
 @app.route('/api/sites/<site_id>', methods=['DELETE'])
@@ -1854,7 +2149,7 @@ def api_sites_today():
     result = []
     for v in _sites_in_view():
         sc, cfg = v['sc'], v['cfg']
-        assigned = cfg.get('assigned_employees', [])
+        assigned = v['crew']                     # weekly pattern, or that date's roster change
         if assigned and emp_id and emp_id not in assigned: continue
         logo = sc.get('logo', '')
         result.append({
@@ -1882,13 +2177,14 @@ def api_sites_week():
     except: scfg = {}                          # sites_config.json — name/address/start_time
     week    = {}
     dates   = _this_week_dates()
+    ovr     = _load_overrides()
     for day in _DAY_NAMES:
         sites = []
         for sid, t in get_templates().items():
             cfg = all_cfg.get(sid, {'assigned_days': _DAY_NAMES, 'assigned_employees': [], 'enabled': True})
             sc = scfg.get(sid, {})
-            if not _site_runs_on(sc, cfg, day, dates[day]): continue
-            assigned = cfg.get('assigned_employees', [])
+            runs, assigned, _ = _plan_for(sid, sc, cfg, dates[day], day, ovr)
+            if not runs: continue
             if assigned and emp_id and emp_id not in assigned: continue
             logo = sc.get('logo', '')
             sites.append({
@@ -2958,7 +3254,7 @@ def _live_status_payload():
         sid, sc, cfg, shift_date = v['sid'], v['sc'], v['cfg'], v['shift_date']
         tmpl          = v['t']
         address       = sc.get('address', '')
-        assigned_emps = cfg.get('assigned_employees', [])  # [] = all
+        assigned_emps = v.get('crew', cfg.get('assigned_employees', []))  # [] = all; includes roster changes
 
         # Arrivals + checklists for THIS shift (an overnight shift keeps its start date)
         site_arrivals = {}
