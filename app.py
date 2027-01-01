@@ -9,7 +9,7 @@ from functools import wraps
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.application import MIMEApplication
-from flask import (Flask, render_template, request, redirect, url_for,
+from flask import (Flask, render_template, request, redirect, url_for, abort,
                    session, jsonify, send_from_directory, Response)
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -2962,6 +2962,24 @@ def _build_checklist_pdf(cl, hide_employee=False, include_photos=True):
     c.save()
     buf.seek(0)
     return buf
+
+# ── PDF viewer with a Back button (the phone app has no browser back bar) ────
+_PDF_SRC = re.compile(r'^/api/(client/)?checklist/[A-Za-z0-9-]{1,64}/pdf$')
+
+def _safe_back(path, default):
+    path = (path or '').strip()
+    return path if path.startswith('/') and not path.startswith('//') and '\\' not in path else default
+
+@app.route('/pdf-view')
+def pdf_view():
+    if not (session.get('logged_in') or session.get('employee_id') or session.get('client_id')):
+        return redirect(url_for('login'))
+    src = request.args.get('src', '')
+    if not _PDF_SRC.match(src):
+        abort(404)
+    default = '/client' if src.startswith('/api/client/') else '/checklists'
+    return render_template('pdf_view.html', src=src, back=_safe_back(request.args.get('back'), default),
+                           title=(request.args.get('title') or 'Checklist report')[:80])
 
 @app.route('/api/checklist/<cid>/pdf')
 @login_required
