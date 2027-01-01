@@ -444,7 +444,7 @@ body{font-family:Arial,sans-serif;background:#0d0d0d;min-height:100dvh;color:#f0
       <div class="stat-big" id="donePct">—</div>
       <div class="stat-label">tasks completed</div>
     </div>
-    <a class="btn-done green" id="btnPdf" href="#" target="_blank">📄 Download PDF</a>
+    <a class="btn-done green" id="btnPdf" href="#">📄 View PDF</a>
     <button class="btn-done outline" onclick="goToSites()">Start Another Site</button>
     <button class="btn-done grey" onclick="doSignOut()">Sign Out</button>
   </div>
@@ -1073,7 +1073,7 @@ async function submitChecklist() {
       document.getElementById('donePct').textContent = pct+'%';
       document.getElementById('doneSub').textContent =
         `${d2.done} of ${d2.total} tasks completed at ${currentTemplate.site_name}`;
-      document.getElementById('btnPdf').href = `/api/checklist/${d2.id}/pdf`;
+      document.getElementById('btnPdf').href = `/pdf-view?src=${encodeURIComponent('/api/checklist/' + d2.id + '/pdf')}&back=/checklist`;
       clearProgress();   // wipe saved progress now it's submitted
       showPhase('phaseDone');
     } else {

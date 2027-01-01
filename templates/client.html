@@ -297,7 +297,7 @@ async function loadWeekChecklists() {
           <div class="cl-date">${d}</div>
         </div>
         <div class="cl-pct">${pct}%</div>
-        <a class="btn-pdf-sm" href="/api/client/checklist/${c.id}/pdf" target="_blank">📄 PDF</a>
+        <a class="btn-pdf-sm" href="/pdf-view?src=${encodeURIComponent('/api/client/checklist/' + c.id + '/pdf')}&back=/client">📄 PDF</a>
       </div>`;
     }).join('');
   } catch(e) { console.error(e); }
@@ -389,7 +389,7 @@ function selectDay(dateStr) {
       <div class="detail-cl-time">Submitted ${time}</div>
       <div class="detail-cl-pct">${c.done_tasks}/${c.total_tasks} tasks — ${pct}% complete</div>
       <div class="mgr-signed">${mgr}</div>
-      <a class="btn-pdf-full" href="/api/client/checklist/${c.id}/pdf" target="_blank">📄 Download Full Report with Photos</a>
+      <a class="btn-pdf-full" href="/pdf-view?src=${encodeURIComponent('/api/client/checklist/' + c.id + '/pdf')}&back=/client">📄 View Full Report with Photos</a>
     </div>`;
   }
   html += '</div>';

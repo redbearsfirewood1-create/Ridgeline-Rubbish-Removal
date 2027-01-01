@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>{{ title }} · Ridgeline</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #0d0d0d; color: #f0f0f0; min-height: 100dvh; }
+.topbar { background: #111; border-bottom: 1px solid #222; padding: 0 12px; padding-top: env(safe-area-inset-top); min-height: 56px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 10; }
+.btn { display: inline-flex; align-items: center; gap: 6px; color: #eee; background: #1a1a1a; border: 1px solid #2e2e2e; text-decoration: none; font: 700 14px inherit; font-family: inherit; padding: 9px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+.btn.back { background: #3d8b3d; border-color: #3d8b3d; color: #fff; }
+.title { flex: 1; font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pages { max-width: 900px; margin: 0 auto; padding: 14px 10px calc(30px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.pages canvas { width: 100%; height: auto; background: #fff; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.msg { color: #a0a0a0; font-size: 14px; padding: 40px 16px; text-align: center; }
+.msg a { color: #7ee07e; }
+</style>
+{% include '_pwa.html' %}
+</head>
+<body>
+<div class="topbar">
+  <a class="btn back" id="back" href="{{ back }}">← Back</a>
+  <div class="title">{{ title }}</div>
+  <button class="btn" id="share" style="display:none">Share</button>
+  <a class="btn" href="{{ src }}" download>Download</a>
+</div>
+<div class="pages" id="pages"><div class="msg">Loading report…</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+const SRC = {{ src | tojson }}, BACK = {{ back | tojson }};
+// Back: go to the page you came from inside the app, otherwise the list
+document.getElementById('back').addEventListener('click', e => {
+  if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) { e.preventDefault(); history.back(); }
+});
+(async () => {
+  const box = document.getElementById('pages');
+  try {
+    const res = await fetch(SRC, {credentials: 'same-origin'});
+    if (!res.ok) throw new Error(res.status);
+    const buf = await res.arrayBuffer();
+    // Share button (phones): sends the PDF to Messages, Mail, Files…
+    try {
+      const file = new File([buf], 'ridgeline-checklist.pdf', {type: 'application/pdf'});
+      if (navigator.canShare && navigator.canShare({files: [file]})) {
+        const b = document.getElementById('share'); b.style.display = '';
+        b.onclick = () => navigator.share({files: [file], title: document.title}).catch(() => {});
+      }
+    } catch (e) {}
+    if (!window.pdfjsLib) throw new Error('viewer');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({data: new Uint8Array(buf)}).promise;
+    box.innerHTML = '';
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n);
+      const w = Math.min(box.clientWidth - 20, 880);
+      const vp = page.getViewport({scale: (w / page.getViewport({scale: 1}).width) * ratio});
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      box.appendChild(c);
+      await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+    }
+  } catch (e) {
+    box.innerHTML = `<div class="msg">Couldn't show the report here. <a href="${SRC}" download>Download the PDF</a> instead.</div>`;
+  }
+})();
+</script>
+</body>
+</html>

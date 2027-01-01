@@ -308,7 +308,7 @@ function renderList() {
       <div class="cl-progress"><div class="cl-progress-fill" style="width:${pct}%"></div></div>
       <div class="cl-actions">
         <button class="btn-view" onclick="viewDetail('${cl.id}')">🔍 View Details</button>
-        <a class="btn-pdf2" href="${PDF_BASE}/${cl.id}/pdf" target="_blank">📄 PDF</a>
+        <a class="btn-pdf2" href="/pdf-view?src=${encodeURIComponent(PDF_BASE + '/' + cl.id + '/pdf')}&back=${encodeURIComponent(location.pathname + location.search)}">📄 PDF</a>
         ${!IS_CLIENT ? `<button class="btn-delete-cl" onclick="deleteChecklist('${cl.id}')">🗑️</button>` : ''}
       </div>
     </div>`;
@@ -364,7 +364,7 @@ function viewDetail(id) {
 
   if (!IS_CLIENT) {
     html += `<div style="display:flex;gap:8px;margin-top:16px;">
-      <a class="btn-pdf2" href="${PDF_BASE}/${cl.id}/pdf" target="_blank" style="flex:1;text-align:center;">📄 View PDF</a>
+      <a class="btn-pdf2" href="/pdf-view?src=${encodeURIComponent(PDF_BASE + '/' + cl.id + '/pdf')}&back=${encodeURIComponent(location.pathname + location.search)}" style="flex:1;text-align:center;">📄 View PDF</a>
       <button class="btn-view" style="flex:1;" onclick="emailReport('${cl.id}')">✉️ Email report to client</button>
     </div>`;
     html += `<div id="photoAdmin" data-cid="${cl.id}"></div>`;
