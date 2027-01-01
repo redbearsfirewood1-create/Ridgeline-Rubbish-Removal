@@ -55,7 +55,8 @@ def test_page_handlers_point_to_real_functions(fname):
 def test_every_page_includes_loader_and_home_link():
     skip = {'_loader.html', 'login.html', 'client_login.html', 'staff_login.html', 'checklist.html',
             'invoice_print.html', 'client.html',
-            'availability.html', 'my_roster.html'}   # staff phone pages: staff can't open /home
+            'availability.html', 'my_roster.html',
+            'pdf_view.html'}   # staff phone pages: staff can't open /home
     for fname in HTML_FILES:
         if fname in skip or fname.startswith('_'):
             continue

@@ -12,6 +12,7 @@ from conftest import appmod
 SKIP = {
     '/logout', '/checklist/logout', '/client/logout',   # redirect by design
     '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png',
+    '/pdf-view',                                         # needs ?src= (tested in test_pdf_view.py)
 }
 CLIENT_ONLY_PREFIXES = ('/client', '/api/client/')
 
